@@ -48,7 +48,7 @@ CHECKPOINT_RULE = (
     "Fixed epoch budget shared by arms that use this config. "
     "Checkpoint the lowest mean validation objective, energy score plus lambda times physics, "
     "evaluated with the training draw count on validation completion 0. "
-    "Also save the final epoch. No early stopping."
+    "Also save the final epoch and any requested common steps. No early stopping."
 )
 
 
@@ -68,6 +68,7 @@ class TrainConfig:
     run_validation: bool = True
     first_epoch_val_every: int = 0
     validation_seed: int | None = None
+    save_steps: tuple[int, ...] = ()
 
 
 def effective_lambda(arm: str, lambda_scaled: float) -> float:
@@ -237,6 +238,11 @@ def train_model(
         raise ValueError("Extra validation requires a separate validation_seed.")
     if f_train.shape[0] == 0 or f_val.shape[0] == 0:
         raise ValueError("Training and validation splits must be non-empty.")
+    save_steps = set(config.save_steps)
+    if any(step < 1 for step in save_steps):
+        raise ValueError("save_steps must be positive optimizer step counts.")
+    if save_steps and out_dir is None:
+        raise ValueError("save_steps requires out_dir.")
     model.check_grid(grid)
     lam = effective_lambda(config.arm, config.lambda_scaled)
 
@@ -254,6 +260,7 @@ def train_model(
     best_epoch = -1
     best_step = -1
     validation: list[dict[str, Any]] = []
+    saved_steps: list[int] = []
     steps = 0
     finite = True
     truncated = False
@@ -316,6 +323,11 @@ def train_model(
             store["neg"] += float((parts["physics"] < 0).sum().item())
             n_seen += int(index.numel())
             steps += 1
+            if steps in save_steps:
+                out_dir.mkdir(parents=True, exist_ok=True)
+                state = {key: value.detach().cpu().clone() for key, value in model.state_dict().items()}
+                torch.save({"model": state, "epoch": epoch, "step": steps}, out_dir / f"step_{steps:06d}.pt")
+                saved_steps.append(steps)
             if (
                 epoch == 0 and config.run_validation and config.first_epoch_val_every
                 and steps % config.first_epoch_val_every == 0
@@ -412,6 +424,7 @@ def train_model(
         "finite": finite,
         "truncated": truncated,
         "steps": steps,
+        "saved_steps": saved_steps,
         "seconds": total_seconds,
         "seconds_first_epoch": history[0]["seconds"] if history else None,
         "peak_rss_bytes": _process_peak_bytes(),
@@ -429,6 +442,7 @@ def train_model(
             "run_validation": config.run_validation,
             "validation_seed": config.validation_seed,
             "first_epoch_val_every": config.first_epoch_val_every,
+            "save_steps": sorted(save_steps),
             "refresh_after_first_epoch": refresh_targets is not None,
         },
     }

@@ -11,7 +11,7 @@ Guidance for agents working in this repo. The science lives in `PINO-Class-Proje
 | `src/uq_pino/` | Library: Poisson setting, Fourier helpers, losses, models, training, gates, pilot |
 | `scripts/check_math.py` | Section 5.1 mathematical checks |
 | `scripts/train_baselines.py` | Section 5.2 baselines, recovery gates, and the shared physics weight |
-| `scripts/train_recovery.py` | Exploratory fixed versus refreshed training labels, using attempt_004's splits and frozen weight by default |
+| `scripts/train_recovery.py` | Fixed versus refreshed training labels at the frozen weight. Seed 0 (default) is development. `--seed N --all-arms` runs a replication seed under the frozen protocol |
 | `scripts/colab_train.sh` | Run baselines or `--recovery` on Colab and pull `runs/` and `data/` back |
 | `scripts/agent_log.py` | Append and read the sequential agent event log |
 | `tests/` | Pytest. Math checks and a short training path |
@@ -28,6 +28,7 @@ uv run pytest
 uv run python scripts/check_math.py
 uv run python scripts/train_baselines.py --smoke
 uv run python scripts/train_recovery.py --smoke
+uv run python scripts/train_recovery.py --seed 1 --all-arms
 uv run python scripts/agent_log.py show
 uv run python scripts/agent_log.py append
 ```
@@ -41,6 +42,7 @@ uv run python scripts/agent_log.py append
 - The test split is written, then left untouched. Gates and the physics-weight pilot use validation only.
 - Recovery defaults to paired data-only fits. Use `--all-arms` for exploratory physics comparisons. The fresh branch changes training labels after the shared first epoch and stays separate from the fixed-pair project protocol.
 - Do not rescale lambda by the number of physics draws `M`.
+- Seed 0 is development only. The replication protocol is frozen in `PINO-Class-Project v2.md` (Frozen protocol for replication): FNO lr 2e-4, validation every 25 steps in the first FNO epoch, and FNO checkpoints at steps 250 and 375 plus selected and final. `scripts/train_recovery.py` has these defaults (`--fno-save-steps`). Run replication seeds with `train_recovery.py --seed N --all-arms`, not `train_baselines.py`, which reruns the lambda pilot and defaults to attempt_004's FNO lr of 1e-3. Replication carries `lambda_orig` from attempt_004 and sets `lambda_scaled = lambda_orig * sigma_u` per split. Do not tune before replication.
 - Keep Fourier conventions in code: `rfft2` conjugate symmetry on `k_y = 0`, Hermitian weights (interior columns 2, DC and Nyquist 1), and `H+` of 336 hidden representatives. `tests/test_math_checks.py` and `scripts/check_math.py` are the check for these.
 - Both models (linear Fourier operator, then latent FNO) and the six physics arms stay matched on the combined energy score. Do not drop an arm or model to make a run pass.
 - Training writes a new `runs/.../attempt_NNN/` directory. Do not overwrite an existing attempt.

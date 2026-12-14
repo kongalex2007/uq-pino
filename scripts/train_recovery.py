@@ -9,6 +9,13 @@ rate relative to attempt_004 and cannot replace the original project protocol.
 
 Run from the repo root with uv run python scripts/train_recovery.py [--smoke].
 Use --all-arms for matched exploratory physics comparisons at the frozen weight.
+FNO weights are also saved and scored at common optimizer steps (default 250
+and 375) so arms can be compared at matched steps as well as at selection.
+
+Replication: --seed N builds or loads data/setting2_seedN.pt with the reference
+split sizes and trains under the frozen protocol without a new lambda pilot.
+The reference weight is carried in original units, lambda_scaled = lambda_orig *
+sigma_u of the new training split. Results go to runs/section_5_2/seedN/.
 """
 
 from __future__ import annotations
@@ -23,7 +30,8 @@ import torch
 
 from train_baselines import EVAL_SEED_OFFSET, cpu_state, dump_json, reserve_attempt
 from uq_pino.data import (
-    batch_indices, build_splits, load_splits, primary_targets, refresh_training_targets, splits_match,
+    batch_indices, build_splits, load_splits, primary_targets, refresh_training_targets, save_splits,
+    splits_match,
 )
 from uq_pino.fourier import FourierGrid
 from uq_pino.gates import EvalResult, apply_recovery_gates, eval_to_dict, evaluate_model, gate_to_dict, paired_delta
@@ -35,6 +43,11 @@ ROOT = Path("runs/section_5_2/seed0")
 REFRESH_SEED = 100_000
 VALIDATION_SEED = 40_000
 PROBE_SEED = 60_000
+# Frozen replication protocol (PINO-Class-Project v2.md, "Frozen protocol for replication").
+FROZEN = {
+    "lr_fno": 2e-4, "fno_epochs": 40, "linear_epochs": 80, "first_epoch_val_every": 25,
+    "fno_save_steps": [250, 375], "width": DEFAULT_WIDTH, "weight_decay": 1e-4, "all_arms": True,
+}
 
 
 def parse_args() -> argparse.Namespace:
@@ -46,15 +59,29 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--fno-epochs", type=int, default=40)
     parser.add_argument("--linear-epochs", type=int, default=80)
     parser.add_argument("--first-epoch-val-every", type=int, default=25, help="FNO optimizer steps.")
+    parser.add_argument("--fno-save-steps", type=int, nargs="*", default=[250, 375],
+                        help="FNO optimizer steps to save and score in every arm.")
     parser.add_argument("--width", type=int, default=DEFAULT_WIDTH, help="Optional FNO capacity ablation.")
     parser.add_argument("--weight-decay", type=float, default=1e-4)
     parser.add_argument("--all-arms", action="store_true", help="Default is the two data-only controls per model.")
     parser.add_argument("--smoke", action="store_true", help="Tiny in-memory run without a reference.")
+    parser.add_argument("--seed", type=int, default=None,
+                        help="Replication seed. Default: the reference seed and its stored splits.")
+    parser.add_argument("--data-dir", type=Path, default=Path("data"), help="Where replication splits live.")
     args = parser.parse_args()
+    if args.smoke and args.seed is not None:
+        parser.error("--smoke does not take --seed.")
+    if args.seed is not None and args.seed < 0:
+        parser.error("--seed must be non-negative.")
+    args.frozen_protocol = all(getattr(args, key) == value for key, value in FROZEN.items())
     if args.smoke:
         args.width = 4
         args.linear_epochs = args.fno_epochs = 2
         args.first_epoch_val_every = 1
+        args.fno_save_steps = [2, 3]
+    args.fno_save_steps = sorted(set(args.fno_save_steps))
+    if any(step < 1 for step in args.fno_save_steps):
+        parser.error("--fno-save-steps must be positive.")
     if min(args.width, args.first_epoch_val_every) < 1 or min(args.fno_epochs, args.linear_epochs) < 2:
         parser.error("Use positive width and validation interval, and at least two epochs per model.")
     if not math.isfinite(args.lr_fno) or args.lr_fno <= 0 or not math.isfinite(args.weight_decay) or args.weight_decay < 0:
@@ -62,14 +89,59 @@ def parse_args() -> argparse.Namespace:
     return args
 
 
-def load_reference(path: Path, setting: PoissonSetting2) -> tuple[dict, float]:
-    """Reuse the pilot's data and scaled lambda. Never regenerate or recalibrate."""
+def load_frozen(path: Path, setting: PoissonSetting2) -> tuple[dict, dict]:
+    """Read the reference run's arguments and validated frozen weight."""
     source = json.loads((path / "arguments.json").read_text())
     frozen = json.loads((path / "frozen_lambda.json").read_text())
     lam = frozen.get("lambda_scaled_frozen")
     if (not frozen.get("scientific_run") or frozen.get("status") != "validated"
             or lam is None or not math.isfinite(lam) or lam <= 0):
         raise ValueError(f"Expected a validated positive frozen lambda in {path}.")
+    if not math.isclose(frozen["T_star_scaled"] * frozen["sigma_u"] ** 2, setting.T_star_unscaled, rel_tol=1e-9):
+        raise ValueError("Frozen weight was calibrated on a different Setting 2 spectrum.")
+    return source, frozen
+
+
+def replication_lambda(frozen: dict, sigma_u: float) -> float:
+    """Carry the frozen weight in original units to a split with training RMS sigma_u.
+
+    The scaled objective is ES(u)/sigma_u + lambda_scaled/sigma_u^2 ||Lu - f||^2, proportional to
+    ES(u) + lambda_orig ||Lu - f||^2 with lambda_orig = lambda_scaled / sigma_u. Holding lambda_orig
+    fixed gives every seed the same original-units problem. At the reference sigma_u this returns
+    lambda_scaled_frozen exactly.
+    """
+    lam_orig = frozen["lambda_orig"]
+    if not math.isclose(lam_orig, frozen["lambda_scaled_frozen"] / frozen["sigma_u"], rel_tol=1e-9):
+        raise ValueError("lambda_orig does not equal lambda_scaled_frozen / sigma_u in the reference.")
+    if not (math.isfinite(sigma_u) and sigma_u > 0):
+        raise ValueError(f"sigma_u must be positive and finite, got {sigma_u}.")
+    return lam_orig * sigma_u
+
+
+def seed_splits(setting: PoissonSetting2, source: dict, seed: int, data_dir: Path) -> dict:
+    """Load or build replication splits with the reference sizes. Never overwrite a mismatch."""
+    sizes = {key: source[key] for key in ("n_train", "n_val", "n_test", "n_completions")}
+    path = data_dir / f"setting2_seed{seed}.pt"
+    if path.exists():
+        data = load_splits(path)
+        if not splits_match(data, seed=seed, **sizes):
+            raise ValueError(f"{path} exists with different sizes or seed. Move it aside to rebuild.")
+        print(f"Loaded splits from {path}")
+    else:
+        data = build_splits(setting, seed=seed, **sizes)
+        save_splits(data, path)
+        print(f"Saved splits to {path}")
+    if (data["n"], data["obs_max_k"], data["hid_max_k"], data["hidden_energy_fraction"]) != (
+        setting.grid.n, setting.grid.obs_max_k, setting.grid.hid_max_k, setting.hidden_energy_fraction
+    ):
+        raise ValueError(f"{path} uses a different Setting 2 grid or spectrum.")
+    return data
+
+
+def load_reference(path: Path, setting: PoissonSetting2) -> tuple[dict, float]:
+    """Reuse the pilot's data and scaled lambda. Never regenerate or recalibrate."""
+    source, frozen = load_frozen(path, setting)
+    lam = frozen["lambda_scaled_frozen"]
     data = load_splits(Path(source["data_path"]))
     if not splits_match(data, source["n_train"], source["n_val"], source["n_test"],
                         source["n_completions"], source["seed"]):
@@ -149,21 +221,36 @@ def main() -> None:
         lam = setting.pilot_constants(data["sigma_u"]).lambda_scaled
         parent = Path("runs/recovery_smoke")
     else:
-        data, lam = load_reference(args.reference, setting)
-        parent = args.reference.parent
+        source, frozen = load_frozen(args.reference, setting)
+        if args.seed is None or args.seed == source["seed"]:
+            data, lam = load_reference(args.reference, setting)
+            parent = args.reference.parent
+        else:
+            data = seed_splits(setting, source, args.seed, args.data_dir)
+            lam = replication_lambda(frozen, data["sigma_u"])
+            parent = args.reference.parent.parent / f"seed{args.seed}"
     train, val = data["train"], data["val"]
     sigma, seed = data["sigma_u"], data["seed"]
     t_star = setting.T_star_unscaled / sigma**2
     v_star = setting.V_hid_grid / sigma**2
     grid = FourierGrid.create(n=32, dtype=torch.float32, device=device)
     eval_draws = 8 if args.smoke else 64
+    fno_batch = 4 if args.smoke else 8
+    fno_budget = args.fno_epochs * math.ceil(len(train["f_obs"]) / fno_batch)
+    if args.fno_save_steps and args.fno_save_steps[-1] > fno_budget:
+        raise SystemExit(f"--fno-save-steps exceeds the FNO budget of {fno_budget} steps.")
     arms = PHYSICS_ARMS if args.all_arms else ("none",)
+    replication = not args.smoke and data["seed"] != source["seed"]
+    protocol = "frozen_replication" if replication and args.frozen_protocol else "development"
     out = reserve_attempt(args.out_dir or parent)
-    print(f"Exploratory validation only | {out} | {device} | lambda={lam:.8g}")
+    print(f"{protocol} | validation only | {out} | {device} | lambda_scaled={lam:.8g}")
     dump_json(out / "arguments.json", {
         **{k: str(v) if isinstance(v, Path) else v for k, v in vars(args).items()},
         "out_dir": str(out), "device": device, "seed": seed, "arms": arms, "sigma_u": sigma,
-        "T_star_scaled": t_star, "lambda_scaled": lam, "scientific_run": False,
+        "T_star_scaled": t_star, "lambda_scaled": lam, "lambda_orig": lam / sigma,
+        "kappa_full_sample": lam * t_star, "protocol": protocol,
+        "scientific_run": protocol == "frozen_replication",
+        "lambda_rule": "lambda_orig from the reference times this split's sigma_u",
         "reference": None if args.smoke else str(args.reference),
         "refresh_seed_plus_epoch": seed + REFRESH_SEED, "eval_seed": seed + EVAL_SEED_OFFSET,
         "probe_seed": seed + PROBE_SEED, "eval_draws": eval_draws,
@@ -181,7 +268,7 @@ def main() -> None:
         else:
             rms = float(train["f_obs"].square().mean().sqrt())
             model = LatentFNO(grid, width=args.width, f_channel_rms=rms)
-            epochs, batch, lr = args.fno_epochs, 8, args.lr_fno
+            epochs, batch, lr = args.fno_epochs, fno_batch, args.lr_fno
         if args.smoke:
             batch = 4
         initial = cpu_state(model)
@@ -192,6 +279,7 @@ def main() -> None:
                 epochs=epochs, batch_size=batch, lr=lr, weight_decay=args.weight_decay,
                 seed=seed, validation_seed=seed + VALIDATION_SEED,
                 first_epoch_val_every=args.first_epoch_val_every if name == "fno" else 0,
+                save_steps=tuple(args.fno_save_steps) if name == "fno" else (),
             )
             paired = {}
             comparison = {}
@@ -209,10 +297,13 @@ def main() -> None:
                 )
                 if not fit["finite"] or fit["best_step"] < 0:
                     raise RuntimeError(f"Invalid fit in {dest}. See metrics.json.")
+                if list(fit["saved_steps"]) != list(config.save_steps):
+                    raise RuntimeError(f"Missing common-step checkpoints in {dest}: {fit['saved_steps']}.")
                 row = {"best_step": fit["best_step"], "last_step": fit["steps"]}
-                for checkpoint in ("best", "last"):
-                    if checkpoint == "last":
-                        state = torch.load(dest / "last.pt", weights_only=True, map_location="cpu")
+                step_names = [f"step_{step:06d}" for step in config.save_steps]
+                for checkpoint in ("best", *step_names, "last"):
+                    if checkpoint != "best":
+                        state = torch.load(dest / f"{checkpoint}.pt", weights_only=True, map_location="cpu")
                         model.load_state_dict(state["model"])
                         del state
                     result, metrics = score_checkpoint(

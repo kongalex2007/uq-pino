@@ -139,6 +139,7 @@ def evaluate_model(
     mean_v = (sum_v / n_inputs).detach().cpu()
     mean_sq = (sum_sq / n_inputs).detach().cpu()
     weights = grid.hermitian_weights.detach().cpu().to(dtype=mean_v.dtype)
+    # Aggregate variances use the full Hermitian-weighted spectrum.
     hidden = grid.mask_H.detach().cpu()
     v_cpu = v_star.detach().cpu().to(dtype=mean_v.dtype)
     hidden_var = float((weights * mean_v * hidden).sum().item())
@@ -175,7 +176,8 @@ def apply_recovery_gates(
     """Apply the two-tier hidden-band recovery gate to an evaluate_model result."""
     if t_star <= 0.0:
         raise ValueError(f"T_* must be positive, got {t_star}.")
-    hidden = grid.mask_H.detach().cpu()
+    # Count each conjugate pair once, including pairs on the ky=0 axis.
+    hidden = grid.mask_H_pos.detach().cpu()
     v_truth = v_star.detach().cpu().to(dtype=result.mean_v.dtype)
     if int(hidden.sum().item()) == 0:
         raise ValueError("Hidden mask is empty.")

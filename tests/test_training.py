@@ -204,8 +204,18 @@ def test_recovery_gate_accepts_oracle_and_rejects_zero_predictor(setting: Poisso
     report = apply_recovery_gates(result, setting.grid, v_star, t_star)
     assert result.mean_sq[setting.grid.mask_O].abs().max() < 1e-12
     assert report.passed, gate_failure_message(report)
+    assert report.n_hidden_modes == 336
     assert abs(report.t_h_over_t_star - 1.0) < 0.08
     assert report.t_hc_over_t_star < 0.01
+
+    # Two stored entries at (+9, 0) and (-9, 0) represent one failed mode.
+    axis = (setting.grid.KX.abs() == 9) & (setting.grid.KY == 0)
+    result.mean_v[axis] = 0
+    result.mean_sq[axis] = v_star[axis]
+    failed = apply_recovery_gates(result, setting.grid, v_star, t_star)
+    assert failed.n_fail_log_var == failed.n_fail_mean == failed.n_fail_either == 1
+    assert [(mode["kx"], mode["ky"]) for mode in failed.failing_modes] == [(9, 0)]
+    assert not failed.passed
 
     class ZeroPredictor(torch.nn.Module):
         def check_grid(self, grid: FourierGrid) -> None:
@@ -229,6 +239,7 @@ def test_recovery_gate_accepts_oracle_and_rejects_zero_predictor(setting: Poisso
     zero_report = apply_recovery_gates(zero, setting.grid, v_star, t_star)
     assert not zero_report.per_mode_pass
     assert not zero_report.aggregate_pass
+    assert zero_report.n_fail_either == zero_report.n_hidden_modes == 336
 
 
 def gate_failure_message(report) -> str:

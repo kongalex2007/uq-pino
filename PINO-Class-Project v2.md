@@ -47,6 +47,32 @@ Fit the gains by gradient descent on the same sampled loss as the FNO. Initializ
 
 Lift the two input channels pointwise to width 64. Use four blocks with learned spectral convolution over the symmetric retained mask, a parallel pointwise linear map and GELU activations. Project to a scalar solution field and remove its spatial mean. Avoid grid-dependent normalization. Leave the remaining output frequencies visible for the spurious-variance check. Train with AdamW and cosine annealing. Record the learning rate, batch size, epochs, checkpoint rule, peak memory and runtime.
 
+#### Training labels for future runs
+
+**Fixed labels are the primary policy.** For both models, reuse the same 1,000 observed input and solution pairs every epoch. Each input has one stored hidden completion. Draw fresh predictor latents independently of that completion. Retain all six physics arms with matched initializations, training data, optimizer budgets and checkpoint rules within each model.
+
+**Refreshed labels are a separate exploratory comparison.** Use the same pairs for epoch one. Starting in epoch two, draw one independent hidden completion per training input per epoch. Keep the observed forcing, conditional mean, training RMS and validation families fixed. Pair the redraws by input and epoch across arms and models. At $E$ epochs the refreshed policy has seen $E$ completions per input and the fixed policy has seen one, despite equal optimization budgets. Report the two policies separately.
+
+Record the policy, learning rate, validation schedule and checkpoint rule before training. Report the validation-selected checkpoint and the final checkpoint to show any late collapse. Apply the original fallback rule in §4. Attempts 004–006 remain development evidence. Passing a recovery gate under a revised training procedure does not retroactively qualify an exploratory FNO comparison.
+
+**Several stored completions per training input are deferred.** Run them later as a separate ablation, not as part of this protocol.
+
+#### Frozen protocol for replication
+
+Seed 0 (attempts 001–006) is development only. These settings were chosen on seed-0 validation data and are now frozen. Do not tune further before the replication seeds.
+
+| Setting | Linear operator | Latent FNO |
+| --- | --- | --- |
+| Label policies | Fixed (primary), refreshed (separate exploratory comparison) | Fixed (primary), refreshed (separate exploratory comparison) |
+| Optimizer | AdamW, lr $10^{-2}$, batch 32, 80 epochs, cosine annealing, weight decay $10^{-4}$ | AdamW, lr $2\times10^{-4}$, batch 8, 40 epochs, cosine annealing, weight decay $10^{-4}$ |
+| Physics weight | $\lambda_{\rm orig}=5.076\times10^{-7}$ from attempt_004, held fixed in original units. Each seed uses $\lambda_{\rm scaled}=\lambda_{\rm orig}\sigma_u$ from its own training split. No new pilot | Same |
+| Validation | End of each epoch | End of each epoch, plus every 25 steps during epoch one |
+| Checkpoints reported | Selected (lowest validation objective) and final | Selected, steps 250 and 375, and final |
+
+The step-250 and step-375 checkpoints give every FNO arm a common-step comparison. They match the steps selected by the fixed-label FNO arms in attempt_006. `scripts/train_recovery.py` implements these defaults.
+
+Holding $\lambda_{\rm orig}$ fixed gives every seed the same objective in original units, because the scaled objective is proportional to $\operatorname{ES}+\lambda_{\rm orig}\lVert Lu-f\rVert^2$. The full-sample $\kappa$ then varies slightly with $\sigma_u$. Seed 1 has $\kappa=0.297$ and seed 2 has $\kappa=0.299$. Each replication seed draws new splits and a new initialization and leaves its test split untouched. Its run records `protocol: frozen_replication` only when every frozen setting above is unchanged and all six arms run.
+
 ### Matched training objectives
 
 Use the same **combined energy score** in both architectures and all six configurations. The full-field score can recover total solution variance while assigning too little variance to high frequencies. The additional scores directly measure each hidden conjugate pair, where the Poisson residual weights variance by $|\xi_k|^4$.
@@ -231,7 +257,7 @@ Evaluate each architecture separately with 64 independent draws per input. For h
 
 * **Two-tier recovery gate (hidden-band isolated).** Decompose total physics-weighted variance into hidden-band and spurious complement terms: $T(Q) = T_{\mathcal H}(Q) + T_{\mathcal H^c}(Q)$. Generate repeated independent completions for each low input. On validation families, require the no-physics predictor $Q_0$ to pass:
 
-  1. **Per-mode gate:** $|\log(\mathbb E\hat v_k/V_k^*)|\le0.4$ and $\mathbb E|\hat m_k|^2\le0.1V_k^*$ for each hidden mode $k\in\mathcal H$.
+  1. **Per-mode gate:** $|\log(\mathbb E\hat v_k/V_k^*)|\le0.4$ and $\mathbb E|\hat m_k|^2\le0.1V_k^*$ for each independent representative $k\in\mathcal H^+$. Count each conjugate pair once (336 representatives), including on $k_y=0$. Retain the full Hermitian-weighted sums for aggregate quantities.
   2. **Hidden-band aggregate gate:** $|\log(T_{\mathcal H}(Q_0)/T(Q_*))|\le0.10$, paired with a **spurious-variance cap** $T_{\mathcal H^c}(Q_0) \le 0.05\,T(Q_*)$, preventing spurious variance on observed or Nyquist modes (where $|\xi_k|^4$ is large) from masking systematic underdispersion in $\mathcal H$.
 
 If a baseline misses a threshold, verify the generator, FFT convention and estimator against oracle draws. Allow one validation-only adjustment of latent scaling or training budget, repeated consistently across arms. Record both attempts. If the FNO still fails, report its failed criteria and treat its physics comparisons as exploratory. Use the passing linear model for the main comparison. If both fail, separate the analytic results from the inconclusive training evidence.
@@ -254,7 +280,7 @@ Compare the data-only and masked arms separately with the oracle. The factor $1/
 
 1. **Check the mathematics.** Reproduce the scalar table. Confirm exactly 336 representatives and verify $\sum_{k\in\mathcal H^+}\|P_k u\|^2=\sum_{k\in\mathcal H}|\hat u_k|^2$. Compare the distance estimator against separately computed field and pair scores. Check Parseval normalization, axis symmetry, hidden energy, zero observed residual on oracle samples and $T(Q_t)=t^2T(Q_*)$.
 2. **Train both baselines.** Verify the linear oracle gains first, fit the linear model, then time the full FNO. Apply both validation gates, complete the weight pilot and freeze the coefficient before the main comparison.
-3. **Complete the comparison.** Run one paired seed across all six configurations for both models, including the baselines. This gives 12 fits. Target three paired seeds if time permits, for 36 fits total excluding pilot retries. Prioritize completing both architectures over extra seeds.
+3. **Complete the comparison.** Run one paired seed across all six configurations for both models, including the baselines. This gives 12 fits. Target three paired seeds if time permits, for 36 fits total excluding pilot retries. Prioritize completing both architectures over extra seeds. Seed 0 is development only. Run the replication seeds under the frozen protocol in §2.
 4. **Produce three figures.** Show the scalar objective and minimizers, normalized total and hidden variance by arm with the complement separate, and per-frequency variance recovery alongside conditional mean error. Display both architectures and a reference line at unity wherever applicable.
 5. **Archive the handoff.** Save the generator, splits, Fourier conventions, model code, seeds, checkpoints, timing and per-input diagnostics. Carry the implementation into Part II and retrain on its fully observed tasks.
 
