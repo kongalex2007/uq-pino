@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# Run scripts/train_baselines.py on a Colab GPU VM via the `colab` CLI, then pull the results back.
+# Run baseline or recovery training on a Colab GPU VM, then pull the results back.
 #
 #   scripts/colab_train.sh [train_baselines args...]
 #   scripts/colab_train.sh --smoke
+#   scripts/colab_train.sh --recovery [--smoke | --all-arms]
 #   COLAB_GPU=A100 scripts/colab_train.sh --seed 1 --fno-epochs 60
 #
 # Env knobs:
@@ -27,6 +28,11 @@ SESSION="${COLAB_SESSION:-uq-pino}"
 GPU="${COLAB_GPU:-T4}"
 KEEP="${COLAB_KEEP:-0}"
 REMOTE=/content/uq-pino
+TRAIN_SCRIPT=train_baselines.py
+if [[ "${1:-}" == --recovery ]]; then
+  TRAIN_SCRIPT=train_recovery.py
+  shift
+fi
 
 WORK="$(mktemp -d)"
 cleanup() {
@@ -50,6 +56,12 @@ tar -cf - --exclude='__pycache__' --exclude='*.pyc' pyproject.toml src scripts $
 if [[ -d runs ]]; then
   # Empty attempt_* dirs so reserve_attempt() on the VM picks the next free number.
   find runs -type d -name 'attempt_*' -print0 | (cd "$WORK/stage" && xargs -0 -r mkdir -p)
+  if [[ "$TRAIN_SCRIPT" == train_recovery.py ]]; then
+    # Recovery reads the pilot metadata, never its checkpoints.
+    find runs -name frozen_lambda.json -type f -print0 | while IFS= read -r -d '' pilot; do
+      cp "$pilot" "$(dirname "$pilot")/arguments.json" "$WORK/stage/$(dirname "$pilot")/"
+    done
+  fi
 fi
 tar -czf "$WORK/bundle.tgz" -C "$WORK/stage" .
 echo "[colab_train] bundle $(du -h "$WORK/bundle.tgz" | cut -f1)" >&2
@@ -68,7 +80,7 @@ CREATED=1
 colab upload -s "$SESSION" "$WORK/bundle.tgz" /content/bundle.tgz
 
 set +e
-colab exec -s "$SESSION" --timeout 0 --env "TRAIN_ARGS=$TRAIN_ARGS" --env "REMOTE=$REMOTE" <<'PY'
+colab exec -s "$SESSION" --timeout 0 --env "TRAIN_ARGS=$TRAIN_ARGS" --env "TRAIN_SCRIPT=$TRAIN_SCRIPT" --env "REMOTE=$REMOTE" <<'PY'
 import json, os, subprocess, sys, tarfile, pathlib
 remote = pathlib.Path(os.environ["REMOTE"])
 remote.mkdir(parents=True, exist_ok=True)
@@ -78,7 +90,7 @@ marker = remote / ".run_started"
 marker.touch()
 
 env = dict(os.environ, PYTHONPATH=str(remote / "src"), PYTHONUNBUFFERED="1")
-cmd = [sys.executable, "scripts/train_baselines.py", *json.loads(os.environ["TRAIN_ARGS"])]
+cmd = [sys.executable, "scripts/" + os.environ["TRAIN_SCRIPT"], *json.loads(os.environ["TRAIN_ARGS"])]
 print("[remote]", " ".join(cmd), flush=True)
 # Stream line by line: the kernel does not forward a child's raw stdout on its own.
 with open(remote / "train.log", "w") as log:
@@ -96,7 +108,7 @@ new = subprocess.run(
 with tarfile.open("/content/results.tgz", "w:gz") as tf:
     for rel in new:
         tf.add(remote / rel, arcname=rel)
-print(f"[remote] packed {len(new)} files; train_baselines exit code {rc}", flush=True)
+print(f"[remote] packed {len(new)} files; training exit code {rc}", flush=True)
 sys.exit(rc)
 PY
 RC=$?

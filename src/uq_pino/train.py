@@ -16,6 +16,7 @@ from __future__ import annotations
 import math
 import sys
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -65,6 +66,8 @@ class TrainConfig:
     max_steps: int | None = None
     model_name: str = "model"
     run_validation: bool = True
+    first_epoch_val_every: int = 0
+    validation_seed: int | None = None
 
 
 def effective_lambda(arm: str, lambda_scaled: float) -> float:
@@ -135,8 +138,9 @@ def _objective(
     lam: float,
     n_draws: int,
     with_predictions: bool = False,
+    generator: torch.Generator | None = None,
 ) -> tuple[torch.Tensor, dict[str, torch.Tensor]]:
-    predictions = model.sample(f_obs, n_draws, grid)
+    predictions = model.sample(f_obs, n_draws, grid, generator=generator)
     score = combined_energy_score(predictions, target, grid)
     if arm == "none":
         physics = torch.zeros(f_obs.shape[0], dtype=f_obs.dtype, device=f_obs.device)
@@ -177,8 +181,10 @@ def _validate(
     lam: float,
     n_draws: int,
     batch_size: int,
+    seed: int | None = None,
 ) -> dict[str, float]:
     model.eval()
+    generator = None if seed is None else torch.Generator(device=grid.device).manual_seed(seed)
     store = {"energy": 0.0, "field": 0.0, "pair": 0.0, "physics": 0.0, "neg": 0.0}
     t_h = 0.0
     t_c = 0.0
@@ -187,7 +193,7 @@ def _validate(
         f_batch = _move(f_obs[index], grid)
         y_batch = _move(target[index], grid)
         _per_input, parts = _objective(
-            model, f_batch, y_batch, grid, arm, lam, n_draws, with_predictions=True
+            model, f_batch, y_batch, grid, arm, lam, n_draws, with_predictions=True, generator=generator
         )
         weighted = parts["energy"] + lam * parts["physics"]
         store["energy"] += float(parts["energy"].sum().item())
@@ -218,12 +224,17 @@ def train_model(
     config: TrainConfig,
     out_dir: Path | None = None,
     t_star: float | None = None,
+    refresh_targets: Callable[[int], torch.Tensor] | None = None,
 ) -> dict[str, Any]:
-    """Train one arm. On return, `model` holds the best validation checkpoint when one exists."""
+    """Fit one arm and restore its best checkpoint. Optional redraws start at epoch index 1."""
     if config.arm not in PHYSICS_ARMS:
         raise ValueError(f"Unknown physics arm {config.arm!r}.")
     if config.epochs < 1:
         raise ValueError(f"epochs must be positive, got {config.epochs}.")
+    if config.first_epoch_val_every < 0:
+        raise ValueError("first_epoch_val_every must be non-negative.")
+    if config.first_epoch_val_every and config.validation_seed is None:
+        raise ValueError("Extra validation requires a separate validation_seed.")
     if f_train.shape[0] == 0 or f_val.shape[0] == 0:
         raise ValueError("Training and validation splits must be non-empty.")
     model.check_grid(grid)
@@ -241,14 +252,34 @@ def train_model(
     best_objective = math.inf
     best_state: dict[str, torch.Tensor] | None = None
     best_epoch = -1
+    best_step = -1
+    validation: list[dict[str, Any]] = []
     steps = 0
     finite = True
     truncated = False
     started = time.perf_counter()
 
+    def validate_checkpoint(epoch: int) -> dict[str, float]:
+        nonlocal best_objective, best_state, best_epoch, best_step, finite
+        metrics = _validate(
+            model, f_val, y_val, grid, config.arm, lam, config.val_draws,
+            config.batch_size, config.validation_seed,
+        )
+        validation.append({"epoch": epoch, "step": steps, **metrics})
+        if not all(math.isfinite(x) for x in metrics.values()):
+            finite = False
+        elif metrics["objective"] < best_objective:
+            best_objective = metrics["objective"]
+            best_epoch, best_step = epoch, steps
+            best_state = {key: value.detach().cpu().clone() for key, value in model.state_dict().items()}
+        return metrics
+
     for epoch in range(config.epochs):
         model.train()
         epoch_started = time.perf_counter()
+        targets = refresh_targets(epoch) if epoch and refresh_targets is not None else y_train
+        if targets.shape != y_train.shape:
+            raise ValueError("Refreshed targets must retain the original training shape.")
         store = {"energy": 0.0, "field": 0.0, "pair": 0.0, "physics": 0.0, "neg": 0.0, "loss": 0.0}
         grad_norm = 0.0
         max_grad_norm = 0.0
@@ -260,7 +291,7 @@ def train_model(
                 truncated = True
                 break
             f_batch = _move(f_train[index], grid)
-            y_batch = _move(y_train[index], grid)
+            y_batch = _move(targets[index], grid)
             optimizer.zero_grad(set_to_none=True)
             per_input, parts = _objective(model, f_batch, y_batch, grid, config.arm, lam, config.train_draws)
             loss = per_input.mean()
@@ -285,6 +316,17 @@ def train_model(
             store["neg"] += float((parts["physics"] < 0).sum().item())
             n_seen += int(index.numel())
             steps += 1
+            if (
+                epoch == 0 and config.run_validation and config.first_epoch_val_every
+                and steps % config.first_epoch_val_every == 0
+                and n_seen < len(f_train)
+                and (config.max_steps is None or steps < config.max_steps)
+            ):
+                check = validate_checkpoint(epoch)
+                print(f"  step {steps}  val {check['objective']:.4f}  T_H={check['T_H']:.4e}")
+                if not finite:
+                    break
+                model.train()
         if n_seen == 0 and not truncated:
             finite = False
         train_means = _means(store, n_seen) if n_seen else {
@@ -295,22 +337,7 @@ def train_model(
             "neg_frac": math.nan,
         }
         train_loss = store["loss"] / n_seen if n_seen else math.nan
-        val_means = (
-            _validate(
-                model,
-                f_val,
-                y_val,
-                grid,
-                config.arm,
-                lam,
-                config.val_draws,
-                config.batch_size,
-            )
-            if config.run_validation and finite and n_seen
-            else None
-        )
-        if val_means is not None and not all(math.isfinite(x) for x in val_means.values()):
-            finite = False
+        val_means = validate_checkpoint(epoch) if config.run_validation and finite and n_seen else None
         scheduler.step()
         elapsed = time.perf_counter() - epoch_started
         row: dict[str, Any] = {
@@ -338,10 +365,6 @@ def train_model(
             row["val_neg_frac"] = val_means["neg_frac"]
             row["val_T_H"] = val_means["T_H"]
             row["val_T_Hc"] = val_means["T_Hc"]
-            if val_means["objective"] < best_objective:
-                best_objective = val_means["objective"]
-                best_epoch = epoch
-                best_state = {key: value.detach().cpu().clone() for key, value in model.state_dict().items()}
         history.append(row)
         ratio = ""
         if val_means is not None and t_star:
@@ -363,7 +386,7 @@ def train_model(
             f"{phys_text}){neg_text}  val {val_text}{ratio}  "
             f"grad={grad_norm:.2e}  {elapsed:.1f}s"
         )
-        if epoch == 0 and config.max_steps is None:
+        if epoch == 0 and config.max_steps is None and not config.first_epoch_val_every:
             print(
                 f"  first-epoch time {elapsed:.2f}s; "
                 f"projected {elapsed * config.epochs:.1f}s for {config.epochs} epochs"
@@ -384,6 +407,7 @@ def train_model(
         "epochs_requested": config.epochs,
         "epochs_ran": len(history),
         "best_epoch": best_epoch,
+        "best_step": best_step,
         "best_val_objective": None if best_epoch < 0 else best_objective,
         "finite": finite,
         "truncated": truncated,
@@ -403,13 +427,19 @@ def train_model(
             "seed": config.seed,
             "max_steps": config.max_steps,
             "run_validation": config.run_validation,
+            "validation_seed": config.validation_seed,
+            "first_epoch_val_every": config.first_epoch_val_every,
+            "refresh_after_first_epoch": refresh_targets is not None,
         },
     }
     if out_dir is not None:
         out_dir.mkdir(parents=True, exist_ok=True)
         torch.save({"model": last_state, "summary": _disk_summary(summary)}, out_dir / "last.pt")
         if best_state is not None:
-            torch.save({"model": best_state, "epoch": best_epoch, "val_objective": best_objective}, out_dir / "best.pt")
+            torch.save({"model": best_state, "epoch": best_epoch, "step": best_step,
+                        "val_objective": best_objective}, out_dir / "best.pt")
+        if validation:
+            (out_dir / "validation.json").write_text(_json(validation))
         (out_dir / "history.json").write_text(_json(history))
         (out_dir / "metrics.json").write_text(_json(_disk_summary(summary)))
     return summary

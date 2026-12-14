@@ -1,0 +1,237 @@
+#!/usr/bin/env python3
+"""Validation-only, paired diagnostic for hidden-label memorization in Setting 2.
+
+Both runs see the stored pairs in epoch one. Then 'fixed' repeats those pairs
+while 'fresh' redraws one independent hidden solution per training input per
+epoch. Compare final weights as well as best weights: the latter may predate
+the intervention. This ablation changes label exposure and the FNO learning
+rate relative to attempt_004 and cannot replace the original project protocol.
+
+Run from the repo root with uv run python scripts/train_recovery.py [--smoke].
+Use --all-arms for matched exploratory physics comparisons at the frozen weight.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import math
+from dataclasses import asdict
+from pathlib import Path
+
+import torch
+
+from train_baselines import EVAL_SEED_OFFSET, cpu_state, dump_json, reserve_attempt
+from uq_pino.data import (
+    batch_indices, build_splits, load_splits, primary_targets, refresh_training_targets, splits_match,
+)
+from uq_pino.fourier import FourierGrid
+from uq_pino.gates import EvalResult, apply_recovery_gates, eval_to_dict, evaluate_model, gate_to_dict, paired_delta
+from uq_pino.models import DEFAULT_WIDTH, LatentFNO, LinearFourierOperator
+from uq_pino.poisson import PoissonSetting2
+from uq_pino.train import PHYSICS_ARMS, TrainConfig, train_model
+
+ROOT = Path("runs/section_5_2/seed0")
+REFRESH_SEED = 100_000
+VALIDATION_SEED = 40_000
+PROBE_SEED = 60_000
+
+
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--reference", type=Path, default=ROOT / "attempt_004")
+    parser.add_argument("--out-dir", type=Path, help="Parent for a new attempt_NNN directory.")
+    parser.add_argument("--device", choices=("auto", "cuda", "cpu"), default="auto")
+    parser.add_argument("--lr-fno", type=float, default=2e-4)
+    parser.add_argument("--fno-epochs", type=int, default=40)
+    parser.add_argument("--linear-epochs", type=int, default=80)
+    parser.add_argument("--first-epoch-val-every", type=int, default=25, help="FNO optimizer steps.")
+    parser.add_argument("--width", type=int, default=DEFAULT_WIDTH, help="Optional FNO capacity ablation.")
+    parser.add_argument("--weight-decay", type=float, default=1e-4)
+    parser.add_argument("--all-arms", action="store_true", help="Default is the two data-only controls per model.")
+    parser.add_argument("--smoke", action="store_true", help="Tiny in-memory run without a reference.")
+    args = parser.parse_args()
+    if args.smoke:
+        args.width = 4
+        args.linear_epochs = args.fno_epochs = 2
+        args.first_epoch_val_every = 1
+    if min(args.width, args.first_epoch_val_every) < 1 or min(args.fno_epochs, args.linear_epochs) < 2:
+        parser.error("Use positive width and validation interval, and at least two epochs per model.")
+    if not math.isfinite(args.lr_fno) or args.lr_fno <= 0 or not math.isfinite(args.weight_decay) or args.weight_decay < 0:
+        parser.error("Use a positive finite learning rate and nonnegative finite weight decay.")
+    return args
+
+
+def load_reference(path: Path, setting: PoissonSetting2) -> tuple[dict, float]:
+    """Reuse the pilot's data and scaled lambda. Never regenerate or recalibrate."""
+    source = json.loads((path / "arguments.json").read_text())
+    frozen = json.loads((path / "frozen_lambda.json").read_text())
+    lam = frozen.get("lambda_scaled_frozen")
+    if (not frozen.get("scientific_run") or frozen.get("status") != "validated"
+            or lam is None or not math.isfinite(lam) or lam <= 0):
+        raise ValueError(f"Expected a validated positive frozen lambda in {path}.")
+    data = load_splits(Path(source["data_path"]))
+    if not splits_match(data, source["n_train"], source["n_val"], source["n_test"],
+                        source["n_completions"], source["seed"]):
+        raise ValueError("Reference split sizes or seed changed.")
+    scale = data["sigma_u"]
+    if (data["n"], data["obs_max_k"], data["hid_max_k"], data["hidden_energy_fraction"]) != (
+        setting.grid.n, setting.grid.obs_max_k, setting.grid.hid_max_k, setting.hidden_energy_fraction
+    ) or scale != frozen["sigma_u"] or not math.isclose(setting.T_star_unscaled / scale**2, frozen["T_star_scaled"]):
+        raise ValueError("Split and frozen weight must use the same Setting 2 grid, spectrum and scale.")
+    return data, lam
+
+
+@torch.no_grad()
+def label_projection(
+    model: torch.nn.Module, grid: FourierGrid, split: dict, batch_size: int, draws: int, seed: int,
+) -> float:
+    """Regression slope of predicted mean residual on the ORIGINAL hidden label.
+
+    Near 1 indicates copying, near 0 is expected under independent completions.
+    Use the same first 64 inputs and latent draws for each paired comparison.
+    """
+    model.eval()
+    generator = torch.Generator(device=grid.device).manual_seed(seed)
+    numerator = denominator = 0.0
+    for idx in batch_indices(min(64, len(split["f_obs"])), batch_size):
+        f = split["f_obs"][idx].to(grid.device, grid.dtype)
+        pred = model.sample(f, draws, grid, generator).mean(dim=1).double().cpu()
+        mean = split["m_star"][idx]
+        hidden = primary_targets(split["u"])[idx] - mean
+        numerator += float(((pred - mean) * hidden).sum())
+        denominator += float(hidden.square().sum())
+    return numerator / denominator
+
+
+def score_checkpoint(
+    model: torch.nn.Module,
+    grid: FourierGrid,
+    train: dict,
+    val: dict,
+    config: TrainConfig,
+    v_star: torch.Tensor,
+    t_star: float,
+    eval_draws: int,
+    dest: Path,
+    checkpoint: str,
+) -> tuple[EvalResult, dict]:
+    result = evaluate_model(
+        model, grid, val["f_obs"], val["m_star"], primary_targets(val["u"]),
+        v_star, t_star, eval_draws, config.batch_size, config.seed + EVAL_SEED_OFFSET,
+    )
+    metrics = eval_to_dict(result)
+    metrics["T_H_over_T_star"] = result.t_h / t_star
+    metrics["T_Hc_over_T_star"] = result.t_hc / t_star
+    for split_name, split in (("train", train), ("val", val)):
+        metrics[f"{split_name}_label_projection"] = label_projection(
+            model, grid, split, config.batch_size, config.val_draws, config.seed + PROBE_SEED,
+        )
+    if config.arm == "none":
+        gate = apply_recovery_gates(result, grid, v_star, t_star)
+        dump_json(dest / f"{checkpoint}_gate.json", gate_to_dict(gate))
+        metrics["gate_passed"] = gate.passed
+        metrics["failed_modes"] = gate.n_fail_either
+        print(f"  {checkpoint} gate={'PASS' if gate.passed else 'FAIL'} "
+              f"failed modes={gate.n_fail_either}/{gate.n_hidden_modes}")
+    print(f"  {checkpoint} T_H/T*={result.t_h / t_star:.4f} "
+          f"train projection={metrics['train_label_projection']:.4f} "
+          f"val projection={metrics['val_label_projection']:.4f}")
+    return result, metrics
+
+
+def main() -> None:
+    args = parse_args()
+    device = args.device if args.device != "auto" else ("cuda" if torch.cuda.is_available() else "cpu")
+    setting = PoissonSetting2()
+    if args.smoke:
+        data = build_splits(setting, n_train=8, n_val=4, n_test=2, n_completions=2)
+        lam = setting.pilot_constants(data["sigma_u"]).lambda_scaled
+        parent = Path("runs/recovery_smoke")
+    else:
+        data, lam = load_reference(args.reference, setting)
+        parent = args.reference.parent
+    train, val = data["train"], data["val"]
+    sigma, seed = data["sigma_u"], data["seed"]
+    t_star = setting.T_star_unscaled / sigma**2
+    v_star = setting.V_hid_grid / sigma**2
+    grid = FourierGrid.create(n=32, dtype=torch.float32, device=device)
+    eval_draws = 8 if args.smoke else 64
+    arms = PHYSICS_ARMS if args.all_arms else ("none",)
+    out = reserve_attempt(args.out_dir or parent)
+    print(f"Exploratory validation only | {out} | {device} | lambda={lam:.8g}")
+    dump_json(out / "arguments.json", {
+        **{k: str(v) if isinstance(v, Path) else v for k, v in vars(args).items()},
+        "out_dir": str(out), "device": device, "seed": seed, "arms": arms, "sigma_u": sigma,
+        "T_star_scaled": t_star, "lambda_scaled": lam, "scientific_run": False,
+        "reference": None if args.smoke else str(args.reference),
+        "refresh_seed_plus_epoch": seed + REFRESH_SEED, "eval_seed": seed + EVAL_SEED_OFFSET,
+        "probe_seed": seed + PROBE_SEED, "eval_draws": eval_draws,
+    })
+
+    def refresh(epoch: int) -> torch.Tensor:
+        return refresh_training_targets(setting, train["m_star"], sigma, seed + REFRESH_SEED + epoch)
+
+    summary = {}
+    for name in ("linear", "fno"):
+        torch.manual_seed(seed)
+        if name == "linear":
+            model = LinearFourierOperator(grid, setting.s_hid, sigma)
+            epochs, batch, lr = args.linear_epochs, 32, 0.01
+        else:
+            rms = float(train["f_obs"].square().mean().sqrt())
+            model = LatentFNO(grid, width=args.width, f_channel_rms=rms)
+            epochs, batch, lr = args.fno_epochs, 8, args.lr_fno
+        if args.smoke:
+            batch = 4
+        initial = cpu_state(model)
+        torch.save(initial, out / f"{name}_init.pt")
+        for arm in arms:
+            config = TrainConfig(
+                arm=arm, lambda_scaled=0.0 if arm == "none" else lam, model_name=name,
+                epochs=epochs, batch_size=batch, lr=lr, weight_decay=args.weight_decay,
+                seed=seed, validation_seed=seed + VALIDATION_SEED,
+                first_epoch_val_every=args.first_epoch_val_every if name == "fno" else 0,
+            )
+            paired = {}
+            comparison = {}
+            for policy in ("fixed", "fresh"):
+                dest = out / name / policy / arm
+                print(f"\n{name}/{policy}/{arm}")
+                model.load_state_dict(initial)
+                dump_json(dest / "config.json", {
+                    **asdict(config), **model.architecture_dict(), "targets": policy,
+                })
+                fit = train_model(
+                    model, grid, train["f_obs"], primary_targets(train["u"]),
+                    val["f_obs"], primary_targets(val["u"]), config, dest, t_star,
+                    refresh_targets=refresh if policy == "fresh" else None,
+                )
+                if not fit["finite"] or fit["best_step"] < 0:
+                    raise RuntimeError(f"Invalid fit in {dest}. See metrics.json.")
+                row = {"best_step": fit["best_step"], "last_step": fit["steps"]}
+                for checkpoint in ("best", "last"):
+                    if checkpoint == "last":
+                        state = torch.load(dest / "last.pt", weights_only=True, map_location="cpu")
+                        model.load_state_dict(state["model"])
+                        del state
+                    result, metrics = score_checkpoint(
+                        model, grid, train, val, config, v_star, t_star, eval_draws, dest, checkpoint,
+                    )
+                    row[checkpoint] = metrics
+                    if policy == "fixed":
+                        paired[checkpoint] = result
+                    else:
+                        delta, se = paired_delta(result, paired[checkpoint])
+                        comparison[checkpoint] = {
+                            "fresh_minus_fixed_T_H_over_T_star": delta / t_star,
+                            "paired_se_over_T_star": se / t_star,
+                        }
+                dump_json(dest / "eval.json", row)
+                summary[f"{name}/{policy}/{arm}"] = row
+            summary[f"{name}/paired/{arm}"] = comparison
+            dump_json(out / "recovery_summary.json", summary)
+
+
+if __name__ == "__main__":
+    main()

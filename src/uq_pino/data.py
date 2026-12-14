@@ -12,6 +12,7 @@ from typing import Any
 
 import torch
 
+from uq_pino.fourier import irfft2_norm
 from uq_pino.poisson import PoissonSetting2
 
 N_TRAIN = 1000
@@ -28,6 +29,23 @@ def primary_targets(solutions: torch.Tensor) -> torch.Tensor:
     if solutions.ndim == 4:
         return solutions[:, 0]
     raise ValueError(f"Expected solutions of shape (n, n, n) or (n, draws, n, n), got {tuple(solutions.shape)}.")
+
+
+def refresh_training_targets(
+    setting: PoissonSetting2,
+    train_mean: torch.Tensor,
+    sigma_u: float,
+    seed: int,
+) -> torch.Tensor:
+    """Redraw only the hidden solution, keeping the original scaled training means.
+
+    Draw in dataset order before shuffling, so the same seed pairs labels across
+    models, batch sizes and physics arms without consuming model randomness.
+    """
+    generator = torch.Generator(device=setting.grid.device).manual_seed(seed)
+    _, hidden_hat = setting.sample_hidden_forcing((len(train_mean),), generator)
+    hidden = irfft2_norm(setting.solve_hat(hidden_hat), setting.grid.n)
+    return train_mean + hidden / sigma_u
 
 
 def batch_indices(

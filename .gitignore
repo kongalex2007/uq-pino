@@ -15,6 +15,9 @@ build/
 data/*.pt
 runs/
 
+# Sequential agent handoff log (see AGENTS.md)
+agent/events.jsonl
+
 # OS / editor
 .DS_Store
 Thumbs.db
