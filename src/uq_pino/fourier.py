@@ -97,7 +97,8 @@ class FourierGrid:
                 f"obs_max_k={obs_max_k}, hid_max_k={hid_max_k}, n//2={n // 2}."
             )
 
-        dev = torch.device(device)
+        # Resolve "cuda" to the concrete "cuda:0" that tensors report, so device equality checks hold.
+        dev = torch.empty(0, device=device).device
         kx = torch.round(torch.fft.fftfreq(n, d=1.0, device=dev) * n).to(torch.int64)
         ky = torch.round(torch.fft.rfftfreq(n, d=1.0, device=dev) * n).to(torch.int64)
 

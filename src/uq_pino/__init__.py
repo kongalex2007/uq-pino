@@ -26,7 +26,12 @@ from uq_pino.losses import (
     physics_loss_unbiased_mean_ustat,
     poisson_residual_hat,
 )
+from uq_pino.data import build_splits, load_splits, save_splits
+from uq_pino.gates import GateReport, apply_recovery_gates, evaluate_model
+from uq_pino.models import LatentFNO, LinearFourierOperator, verify_linear_oracle_gains
+from uq_pino.pilot import freeze_shared_lambda, propose_shared_lambda, recommend_lambda_factor
 from uq_pino.poisson import PilotConstants, PoissonSetting2
+from uq_pino.train import PHYSICS_ARMS, TrainConfig, train_model
 from uq_pino.scalar_check import (
     ScalarTableRow,
     reproduce_scalar_table,
@@ -39,10 +44,25 @@ from uq_pino.scalar_check import (
 __all__ = [
     "EnergyScoreBreakdown",
     "FourierGrid",
+    "GateReport",
+    "LatentFNO",
+    "LinearFourierOperator",
+    "PHYSICS_ARMS",
     "PilotConstants",
     "PoissonSetting2",
     "ScalarTableRow",
     "TDiagnostics",
+    "TrainConfig",
+    "apply_recovery_gates",
+    "build_splits",
+    "evaluate_model",
+    "freeze_shared_lambda",
+    "propose_shared_lambda",
+    "load_splits",
+    "recommend_lambda_factor",
+    "save_splits",
+    "train_model",
+    "verify_linear_oracle_gains",
     "combined_distance",
     "combined_energy_score",
     "combined_energy_score_from_distance",

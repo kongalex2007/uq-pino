@@ -1,0 +1,21 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+dist/
+build/
+
+# Generated splits and training artifacts (rebuild with scripts/train_baselines.py)
+data/*.pt
+runs/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+*.swp
