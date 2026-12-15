@@ -8,7 +8,8 @@
 #   VAST_GPU=A100_SXM4 VAST_MAX_DPH=1.50 scripts/vast-train.sh --recovery --seed 1 --all-arms
 #
 # Env knobs:
-#   VAST_GPU           GPU model for search (default: RTX_4090; spaces become underscores)
+#   VAST_GPU           Specific GPU model (default: RTX 4090 or more powerful)
+#   VAST_MIN_CPUS      Minimum effective CPU cores (default: 48)
 #   VAST_MAX_DPH       Max $/hr cap when searching offers (default: 0.75)
 #   VAST_DISK          Disk size in GB (default: 40)
 #   VAST_IMAGE         Docker image (default: pytorch/pytorch:2.5.1-cuda12.4-cudnn9-runtime)
@@ -27,8 +28,13 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-GPU="${VAST_GPU:-RTX_4090}"
-GPU_QUERY="${GPU// /_}"
+DEFAULT_GPUS="[RTX_4090,RTX_5090,RTX_PRO_6000_S,RTX_6000Ada,L40S,A100_SXM4,H100_SXM,H100_PCIE,H200,B200]"
+if [[ -n "${VAST_GPU:-}" ]]; then
+  GPU_FILTER="gpu_name=${VAST_GPU// /_}"
+else
+  GPU_FILTER="gpu_name in $DEFAULT_GPUS"
+fi
+MIN_CPUS="${VAST_MIN_CPUS:-48}"
 MAX_DPH="${VAST_MAX_DPH:-0.75}"
 DISK="${VAST_DISK:-40}"
 IMAGE="${VAST_IMAGE:-pytorch/pytorch:2.5.1-cuda12.4-cudnn9-runtime}"
@@ -70,7 +76,7 @@ trap cleanup EXIT
 
 # ---- 1. provision (or attach to VAST_INSTANCE) -------------------------------------------
 if [[ -z "$INSTANCE_ID" ]]; then
-  QUERY="${VAST_QUERY:-num_gpus=1 gpu_name=$GPU_QUERY reliability>0.98 disk_space>=$DISK inet_up>100 inet_down>100 dph_total<=$MAX_DPH rentable=true verified=true cuda_vers>=12.0}"
+  QUERY="${VAST_QUERY:-num_gpus=1 $GPU_FILTER cpu_cores_effective>=$MIN_CPUS reliability>0.98 disk_space>=$DISK inet_up>100 inet_down>100 dph_total<=$MAX_DPH rentable=true verified=true cuda_vers>=12.0}"
   echo "[vast-train] searching offers: $QUERY" >&2
   vastai search offers --raw --order 'dph_total' --storage "$DISK" "$QUERY" > "$WORK/offers.json"
 
@@ -83,10 +89,11 @@ for o in offers[:3]:
     oid = o["id"]
     gpu = o.get("gpu_name", "?")
     dph = o.get("dph_total", 0.0)
+    vcpus = o.get("cpu_cores_effective", 0.0)
     rel = o.get("reliability", 0.0)
     up = o.get("inet_up", 0.0)
     dn = o.get("inet_down", 0.0)
-    print(f"{oid}\t{gpu}\t${dph:.3f}/hr\trel={rel:.3f}\tnet={dn:.0f}/{up:.0f}Mbps")
+    print(f"{oid}\t{gpu}\t${dph:.3f}/hr\tvcpus={vcpus:.0f}\trel={rel:.3f}\tnet={dn:.0f}/{up:.0f}Mbps")
 PY
   )
 
