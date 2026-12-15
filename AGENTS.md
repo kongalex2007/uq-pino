@@ -135,6 +135,7 @@ The current documents are the markdown files at the repo root. `oldmd/` is the a
 | --- | --- |
 | `PINO-Class-Project v3.md` | Part I question, theory, experiment design, and the frozen replication protocol |
 | `PINO-Research-Extension v3.md` | Part II plan |
+| `PART-I-FINDINGS.md` | Narrative summary and assessment of completed Part I results. `PROJECT-STATUS.md` remains the record; update both when a Part I number changes |
 | `PROJECT-STATUS.md` | Progress, seed-0 evidence, remaining tasks, and any command that file already states. Its document map lists these roles |
 | `AGENTS.md` | How to work in the code |
 

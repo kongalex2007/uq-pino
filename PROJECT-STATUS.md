@@ -6,6 +6,7 @@
 | --- | --- |
 | [`PINO-Class-Project v3.md`](PINO-Class-Project%20v3.md) | Active Part I research plan (Setting 2 hidden-forcing Poisson, theory, frozen replication protocol) |
 | [`PINO-Research-Extension v3.md`](PINO-Research-Extension%20v3.md) | Active Part II post-course plan (Setting 1 deterministic reliability, Darcy, $H^{-2}$ preconditioning, cross-resolution transfer) |
+| [`PART-I-FINDINGS.md`](PART-I-FINDINGS.md) | Narrative summary of Part I held-out findings and a critical assessment with suggested additions (numbers drawn from Section 4 below) |
 | [`AGENTS.md`](AGENTS.md) | Code workflow, commands, working rules, handoff schema, and the rules for keeping these root documents consistent |
 | [`PROJECT-STATUS.md`](PROJECT-STATUS.md) | This file: current progress, consolidated seed-0 development evidence, frozen replication results (seeds 1–2), and remaining tasks |
 | `oldmd/` | Archived historical snapshots (`PINO-Class-Project v2.md`, `PINO-Research-Extension.md`, `attempt_006_summary.md`, `research-audit-1.md`, `research-audit-1-review.md`) |
