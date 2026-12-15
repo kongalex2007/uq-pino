@@ -1,0 +1,29 @@
+{
+  "model": "fno",
+  "arm": "none",
+  "lambda_scaled": 0.0,
+  "epochs": 40,
+  "batch_size": 8,
+  "lr": 0.001,
+  "weight_decay": 0.0001,
+  "train_draws": 16,
+  "val_draws": 16,
+  "seed": 0,
+  "max_steps": null,
+  "checkpoint_rule": "Fixed epoch budget shared by arms that use this config. Checkpoint the lowest mean validation objective, energy score plus lambda times physics, evaluated with the training draw count on validation completion 0. Also save the final epoch. No early stopping.",
+  "type": "latent_fno",
+  "width": 64,
+  "n_layers": 4,
+  "modes": 15,
+  "proj_width": 128,
+  "latent_rms": 1.0,
+  "f_channel_rms": 246.59579467773438,
+  "n_latent_modes": 960.0,
+  "activation": "gelu",
+  "normalization": "none",
+  "parameters": {
+    "real": 25281,
+    "complex": 8126464,
+    "real_equivalent": 16278209
+  }
+}

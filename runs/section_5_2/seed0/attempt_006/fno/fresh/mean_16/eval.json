@@ -1,0 +1,42 @@
+{
+  "best_step": 4625,
+  "last_step": 5000,
+  "best": {
+    "n_inputs": 200,
+    "n_draws": 64,
+    "energy": 5.1160299110412595,
+    "field": 0.31939914226531985,
+    "pair_sum": 4.796630802154541,
+    "mean_rel_l2": 0.07039102762937546,
+    "sample_physics": 8437884.34,
+    "unbiased_physics": 1078.9033984375,
+    "unbiased_neg_rate": 0.455,
+    "t_h": 8297282.5,
+    "t_hc": 139523.6875,
+    "t_total": 8436806.1875,
+    "r_l2": 0.9761458832113125,
+    "T_H_over_T_star": 0.9656993095645864,
+    "T_Hc_over_T_star": 0.01623880212426841,
+    "train_label_projection": 0.0012029044553962006,
+    "val_label_projection": 0.0007132467183340641
+  },
+  "last": {
+    "n_inputs": 200,
+    "n_draws": 64,
+    "energy": 5.116064109802246,
+    "field": 0.31938714027404785,
+    "pair_sum": 4.796676959991455,
+    "mean_rel_l2": 0.0701621975004673,
+    "sample_physics": 8405731.2,
+    "unbiased_physics": 1068.705,
+    "unbiased_neg_rate": 0.455,
+    "t_h": 8265523.0,
+    "t_hc": 139139.390625,
+    "t_total": 8404662.390625,
+    "r_l2": 0.9715138805264678,
+    "T_H_over_T_star": 0.9620029032746816,
+    "T_Hc_over_T_star": 0.016194074802177674,
+    "train_label_projection": 0.0011927818660017267,
+    "val_label_projection": 0.0007079045423296081
+  }
+}

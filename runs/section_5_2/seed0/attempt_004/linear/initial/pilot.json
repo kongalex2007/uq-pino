@@ -1,0 +1,68 @@
+{
+  "recommendation": {
+    "model": "linear",
+    "factor": 1.0,
+    "reason": "measurable_and_stable",
+    "finite": true,
+    "baseline_rel": 0.06794479191303253,
+    "sample_rel": 0.05803913503885269,
+    "delta_T": 2932528.965,
+    "se": 1523.0230770032006,
+    "gate_passed": true
+  },
+  "delta_T": 2932528.965,
+  "se": 1523.0230770032006,
+  "baseline_T_H": 8596288.0,
+  "sample_T_H": 5663759.0,
+  "baseline_rel_l2": 0.06794479191303253,
+  "sample_rel_l2": 0.05803913503885269,
+  "unbiased_probes": [
+    {
+      "batch_size": 32,
+      "lr": 0.01,
+      "finite": true,
+      "epochs": [
+        {
+          "steps": 20,
+          "negative_input_rate": 0.0,
+          "negative_batch_rate": 0.0,
+          "max_grad_norm": 0.14475667735636968,
+          "T_H_over_T_star": 0.7916642984504556,
+          "variance_inflated": false
+        }
+      ]
+    },
+    {
+      "batch_size": 16,
+      "lr": 0.01,
+      "finite": true,
+      "epochs": [
+        {
+          "steps": 20,
+          "negative_input_rate": 0.0,
+          "negative_batch_rate": 0.0,
+          "max_grad_norm": 0.1454795971751524,
+          "T_H_over_T_star": 0.7873632874426384,
+          "variance_inflated": false
+        }
+      ]
+    },
+    {
+      "batch_size": 32,
+      "lr": 0.005,
+      "finite": true,
+      "epochs": [
+        {
+          "steps": 20,
+          "negative_input_rate": 0.0,
+          "negative_batch_rate": 0.0,
+          "max_grad_norm": 0.14601352794897102,
+          "T_H_over_T_star": 0.6969118885870863,
+          "variance_inflated": false
+        }
+      ]
+    }
+  ],
+  "lambda_scaled": 3.49162262306214e-08,
+  "reusable_if_lambda_unchanged": true
+}

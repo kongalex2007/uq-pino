@@ -1,0 +1,91 @@
+{
+  "per_mode_pass": false,
+  "aggregate_pass": false,
+  "passed": false,
+  "n_hidden_modes": 343,
+  "n_fail_log_var": 343,
+  "n_fail_mean": 343,
+  "n_fail_either": 343,
+  "max_abs_log_var_ratio": 6.96885871887207,
+  "max_mean_sq_over_v": 1.0537141561508179,
+  "hidden_var_ratio_mean": 0.0018248967826366425,
+  "t_h_over_t_star": 0.0018323639990454842,
+  "log_t_h_ratio": -6.302148343031022,
+  "t_hc_over_t_star": 0.00019247993091605012,
+  "r_l2": 0.0014891607695548216,
+  "mean_rel_l2": 0.5227907037734986,
+  "failing_modes": [
+    {
+      "kx": 0,
+      "ky": 9,
+      "abs_log_var_ratio": 6.850749969482422,
+      "mean_sq_over_v": 0.5599426627159119
+    },
+    {
+      "kx": 0,
+      "ky": 10,
+      "abs_log_var_ratio": 6.728192329406738,
+      "mean_sq_over_v": 0.6084950566291809
+    },
+    {
+      "kx": 0,
+      "ky": 11,
+      "abs_log_var_ratio": 6.639132976531982,
+      "mean_sq_over_v": 0.631852388381958
+    },
+    {
+      "kx": 0,
+      "ky": 12,
+      "abs_log_var_ratio": 6.577879905700684,
+      "mean_sq_over_v": 0.5809815526008606
+    },
+    {
+      "kx": 0,
+      "ky": 13,
+      "abs_log_var_ratio": 6.464785099029541,
+      "mean_sq_over_v": 0.7022455930709839
+    },
+    {
+      "kx": 0,
+      "ky": 14,
+      "abs_log_var_ratio": 6.366145133972168,
+      "mean_sq_over_v": 0.7351179718971252
+    },
+    {
+      "kx": 0,
+      "ky": 15,
+      "abs_log_var_ratio": 6.1869215965271,
+      "mean_sq_over_v": 0.8402413129806519
+    },
+    {
+      "kx": 1,
+      "ky": 9,
+      "abs_log_var_ratio": 6.96885871887207,
+      "mean_sq_over_v": 0.5333404541015625
+    },
+    {
+      "kx": 1,
+      "ky": 10,
+      "abs_log_var_ratio": 6.779632568359375,
+      "mean_sq_over_v": 0.5468696355819702
+    },
+    {
+      "kx": 1,
+      "ky": 11,
+      "abs_log_var_ratio": 6.67157506942749,
+      "mean_sq_over_v": 0.5678554177284241
+    },
+    {
+      "kx": 1,
+      "ky": 12,
+      "abs_log_var_ratio": 6.565285682678223,
+      "mean_sq_over_v": 0.6197612285614014
+    },
+    {
+      "kx": 1,
+      "ky": 13,
+      "abs_log_var_ratio": 6.482744216918945,
+      "mean_sq_over_v": 0.6918195486068726
+    }
+  ]
+}

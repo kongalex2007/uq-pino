@@ -1,0 +1,26 @@
+[
+  {
+    "epoch": 0,
+    "lr": 0.001,
+    "steps": 20,
+    "train_loss": 6.424537420272827,
+    "train_energy": 6.423273229598999,
+    "train_field": 0.7767187654972076,
+    "train_pair": 5.646554493904114,
+    "train_physics": 36205.1640625,
+    "train_neg_frac": 0.2,
+    "train_neg_batch_frac": 0.1,
+    "max_grad_norm": 4.977025906860448,
+    "grad_norm": 1.9021853421231187,
+    "seconds": 1.7238597999999001,
+    "finite": true,
+    "val_objective": 5.507901163101196,
+    "val_energy": 5.507221622467041,
+    "val_field": 0.6150111323595047,
+    "val_pair": 4.892210426330567,
+    "val_physics": 19463.5590625,
+    "val_neg_frac": 0.15,
+    "val_T_H": 4892385.74,
+    "val_T_Hc": 99081.8340625
+  }
+]

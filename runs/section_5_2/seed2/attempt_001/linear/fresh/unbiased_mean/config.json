@@ -1,0 +1,30 @@
+{
+  "arm": "unbiased_mean",
+  "lambda_scaled": 3.500397559583992e-08,
+  "epochs": 80,
+  "batch_size": 32,
+  "lr": 0.01,
+  "weight_decay": 0.0001,
+  "train_draws": 16,
+  "val_draws": 16,
+  "seed": 2,
+  "max_steps": null,
+  "model_name": "linear",
+  "run_validation": true,
+  "first_epoch_val_every": 0,
+  "validation_seed": 40002,
+  "save_steps": [],
+  "type": "linear_fourier",
+  "a_scale": 0.005,
+  "b_scale": 0.02,
+  "init_scale": 0.5,
+  "sigma_u": 0.06896357957363994,
+  "n_observed_gains": 144,
+  "n_hidden_gains": 336,
+  "parameters": {
+    "real": 480,
+    "complex": 0,
+    "real_equivalent": 480
+  },
+  "targets": "fresh"
+}

@@ -1,0 +1,30 @@
+{
+  "reference": "runs/section_5_2/seed0/attempt_004",
+  "out_dir": "runs/section_5_2/seed0/attempt_006",
+  "device": "cuda",
+  "lr_fno": 0.0002,
+  "fno_epochs": 40,
+  "linear_epochs": 80,
+  "first_epoch_val_every": 25,
+  "width": 64,
+  "weight_decay": 0.0001,
+  "all_arms": true,
+  "smoke": false,
+  "seed": 0,
+  "arms": [
+    "none",
+    "full_sample",
+    "mean_4",
+    "mean_16",
+    "unbiased_mean",
+    "observed_sample"
+  ],
+  "sigma_u": 0.0687906989157211,
+  "T_star_scaled": 8591993.820251431,
+  "lambda_scaled": 3.49162262306214e-08,
+  "scientific_run": false,
+  "refresh_seed_plus_epoch": 100000,
+  "eval_seed": 50000,
+  "probe_seed": 60000,
+  "eval_draws": 64
+}

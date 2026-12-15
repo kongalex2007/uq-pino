@@ -1,0 +1,18 @@
+{
+  "per_mode_pass": true,
+  "aggregate_pass": true,
+  "passed": true,
+  "n_hidden_modes": 336,
+  "n_fail_log_var": 0,
+  "n_fail_mean": 0,
+  "n_fail_either": 0,
+  "max_abs_log_var_ratio": 0.06795641034841537,
+  "max_mean_sq_over_v": 0.003584824735298753,
+  "hidden_var_ratio_mean": 0.9965029954910278,
+  "t_h_over_t_star": 0.9965029648228599,
+  "log_t_h_ratio": -0.003503164097527058,
+  "t_hc_over_t_star": 0.019537251939349253,
+  "r_l2": 0.9968021710316788,
+  "mean_rel_l2": 0.07073129296302795,
+  "failing_modes": []
+}

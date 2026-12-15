@@ -1,0 +1,26 @@
+{
+  "run": "runs/section_5_2/seed1/attempt_001",
+  "split": "val",
+  "data_path": "data/setting2_seed1.pt",
+  "seed": 1,
+  "protocol": "frozen_replication",
+  "device": "cuda",
+  "draws": 64,
+  "eval_seed": 50001,
+  "batch_size": 4,
+  "n_inputs": 200,
+  "completions": 8,
+  "sigma_u": 0.06943047485703142,
+  "checkpoints": {
+    "linear": [
+      "best",
+      "last"
+    ],
+    "fno": [
+      "best",
+      "step_000250",
+      "step_000375",
+      "last"
+    ]
+  }
+}

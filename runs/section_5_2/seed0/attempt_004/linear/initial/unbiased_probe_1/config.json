@@ -1,0 +1,26 @@
+{
+  "model": "linear",
+  "arm": "unbiased_mean",
+  "lambda_scaled": 3.49162262306214e-08,
+  "epochs": 20,
+  "batch_size": 16,
+  "lr": 0.01,
+  "weight_decay": 0.0001,
+  "train_draws": 16,
+  "val_draws": 16,
+  "seed": 0,
+  "max_steps": 20,
+  "checkpoint_rule": "Fixed epoch budget shared by arms that use this config. Checkpoint the lowest mean validation objective, energy score plus lambda times physics, evaluated with the training draw count on validation completion 0. Also save the final epoch. No early stopping.",
+  "type": "linear_fourier",
+  "a_scale": 0.005,
+  "b_scale": 0.02,
+  "init_scale": 0.5,
+  "sigma_u": 0.0687906989157211,
+  "n_observed_gains": 144,
+  "n_hidden_gains": 336,
+  "parameters": {
+    "real": 480,
+    "complex": 0,
+    "real_equivalent": 480
+  }
+}

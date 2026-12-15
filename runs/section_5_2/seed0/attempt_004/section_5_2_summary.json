@@ -1,0 +1,94 @@
+{
+  "section": "5.2",
+  "scientific_run": true,
+  "seed": 0,
+  "device": "cuda",
+  "checkpoint_rule": "Fixed epoch budget shared by arms that use this config. Checkpoint the lowest mean validation objective, energy score plus lambda times physics, evaluated with the training draw count on validation completion 0. Also save the final epoch. No early stopping.",
+  "sigma_u": 0.0687906989157211,
+  "f_channel_rms": 246.5957911754201,
+  "latent_rms": 1.0,
+  "linear_seconds": 27.388841483999954,
+  "linear_best_epoch": 30,
+  "linear_finite": true,
+  "fno_seconds": 424.107575812,
+  "fno_first_epoch_seconds": 12.20428602000004,
+  "fno_peak_rss_bytes": 2300719104,
+  "fno_peak_cuda_bytes": 851739136,
+  "fno_finite": true,
+  "frozen_lambda": {
+    "scientific_run": true,
+    "sigma_u": 0.0687906989157211,
+    "T_star_scaled": 8591993.820251431,
+    "xi_ref": 35.92754106463153,
+    "lambda_scaled_start": 3.49162262306214e-08,
+    "status": "validated",
+    "lambda_scaled_candidate": 3.49162262306214e-08,
+    "lambda_scaled_frozen": 3.49162262306214e-08,
+    "final_checks": [
+      {
+        "model": "linear",
+        "factor": 1.0,
+        "reason": "measurable_and_stable",
+        "finite": true,
+        "baseline_rel": 0.06794479191303253,
+        "sample_rel": 0.05803913503885269,
+        "delta_T": 2932528.965,
+        "se": 1523.0230770032006,
+        "gate_passed": true
+      },
+      {
+        "model": "fno",
+        "factor": 1.0,
+        "reason": "measurable_and_stable",
+        "finite": true,
+        "baseline_rel": 0.126013842523098,
+        "sample_rel": 0.10844080716371536,
+        "delta_T": 2751472.6225,
+        "se": 10399.274713304289,
+        "gate_passed": false
+      }
+    ],
+    "adjustment_factor": 1.0,
+    "reason": "kept_provisional",
+    "models_used": [
+      "linear"
+    ],
+    "lambda_orig": 5.075719069724674e-07,
+    "lambda_tilde": 0.05817511849029001,
+    "kappa_by_arm": {
+      "full_sample": 0.3,
+      "mean_4": 0.075,
+      "mean_16": 0.01875,
+      "unbiased_mean": 0.0
+    },
+    "observed_sample_uses_same_lambda": true,
+    "retested_adjustment": false,
+    "recommendations": [
+      {
+        "model": "linear",
+        "factor": 1.0,
+        "reason": "measurable_and_stable",
+        "finite": true,
+        "baseline_rel": 0.06794479191303253,
+        "sample_rel": 0.05803913503885269,
+        "delta_T": 2932528.965,
+        "se": 1523.0230770032006,
+        "gate_passed": true
+      },
+      {
+        "model": "fno",
+        "factor": 1.0,
+        "reason": "measurable_and_stable",
+        "finite": true,
+        "baseline_rel": 0.126013842523098,
+        "sample_rel": 0.10844080716371536,
+        "delta_T": 2751472.6225,
+        "se": 10399.274713304289,
+        "gate_passed": false
+      }
+    ],
+    "linear_gate_passed": true,
+    "fno_gate_passed": false,
+    "fno_comparison": "exploratory"
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "run": "runs/section_5_2/seed0/attempt_006",
+  "split": "val",
+  "data_path": "data/setting2_seed0.pt",
+  "seed": 0,
+  "protocol": "development",
+  "device": "cuda",
+  "draws": 64,
+  "eval_seed": 50000,
+  "batch_size": 4,
+  "n_inputs": 200,
+  "completions": 8,
+  "sigma_u": 0.0687906989157211,
+  "checkpoints": {
+    "linear": [
+      "best",
+      "last"
+    ],
+    "fno": [
+      "best",
+      "last"
+    ]
+  },
+  "fields": "runs/evaluation/seed0/attempt_002",
+  "bootstrap_repeats": 10000,
+  "bootstrap_seed": 81001,
+  "interval": "paired family percentile 95%",
+  "primary_margin": 0.02,
+  "sensitivity_margins": [
+    0.01,
+    0.05
+  ]
+}

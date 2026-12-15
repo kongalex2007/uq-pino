@@ -1,0 +1,27 @@
+{
+  "model_name": "fno",
+  "arm": "full_sample",
+  "lambda_scaled": 3.49162262306214e-08,
+  "epochs_requested": 40,
+  "epochs_ran": 40,
+  "best_epoch": 0,
+  "best_val_objective": 5.373050765991211,
+  "finite": true,
+  "truncated": false,
+  "steps": 5000,
+  "seconds": 424.21454924400007,
+  "seconds_first_epoch": 10.598394700999961,
+  "peak_rss_bytes": 2321162240,
+  "peak_cuda_bytes": 850100736,
+  "checkpoint_rule": "Fixed epoch budget shared by arms that use this config. Checkpoint the lowest mean validation objective, energy score plus lambda times physics, evaluated with the training draw count on validation completion 0. Also save the final epoch. No early stopping.",
+  "config": {
+    "lr": 0.001,
+    "weight_decay": 0.0001,
+    "batch_size": 8,
+    "train_draws": 16,
+    "val_draws": 16,
+    "seed": 0,
+    "max_steps": null,
+    "run_validation": true
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "arm": "mean_4",
+  "lambda_scaled": 3.500397559583992e-08,
+  "epochs": 40,
+  "batch_size": 8,
+  "lr": 0.0002,
+  "weight_decay": 0.0001,
+  "train_draws": 16,
+  "val_draws": 16,
+  "seed": 2,
+  "max_steps": null,
+  "model_name": "fno",
+  "run_validation": true,
+  "first_epoch_val_every": 25,
+  "validation_seed": 40002,
+  "save_steps": [
+    250,
+    375
+  ],
+  "type": "latent_fno",
+  "width": 64,
+  "n_layers": 4,
+  "modes": 15,
+  "proj_width": 128,
+  "latent_rms": 1.0,
+  "f_channel_rms": 245.58409118652344,
+  "n_latent_modes": 960.0,
+  "activation": "gelu",
+  "normalization": "none",
+  "parameters": {
+    "real": 25281,
+    "complex": 8126464,
+    "real_equivalent": 16278209
+  },
+  "targets": "fresh"
+}

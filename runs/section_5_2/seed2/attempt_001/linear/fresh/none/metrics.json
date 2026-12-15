@@ -1,0 +1,33 @@
+{
+  "model_name": "linear",
+  "arm": "none",
+  "lambda_scaled": 0.0,
+  "epochs_requested": 80,
+  "epochs_ran": 80,
+  "best_epoch": 71,
+  "best_step": 2304,
+  "best_val_objective": 5.103786029815674,
+  "finite": true,
+  "truncated": false,
+  "steps": 2560,
+  "saved_steps": [],
+  "seconds": 32.30916814599186,
+  "seconds_first_epoch": 0.29537109506782144,
+  "peak_rss_bytes": 1497796608,
+  "peak_cuda_bytes": 91167232,
+  "checkpoint_rule": "Fixed epoch budget shared by arms that use this config. Checkpoint the lowest mean validation objective, energy score plus lambda times physics, evaluated with the training draw count on validation completion 0. Also save the final epoch and any requested common steps. No early stopping.",
+  "config": {
+    "lr": 0.01,
+    "weight_decay": 0.0001,
+    "batch_size": 32,
+    "train_draws": 16,
+    "val_draws": 16,
+    "seed": 2,
+    "max_steps": null,
+    "run_validation": true,
+    "validation_seed": 40002,
+    "first_epoch_val_every": 0,
+    "save_steps": [],
+    "refresh_after_first_epoch": true
+  }
+}
