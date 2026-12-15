@@ -1,6 +1,6 @@
 """Fourier conventions, quadrature-normalized transforms, masks, and symmetry helpers.
 
-Conventions (PINO-Class-Project v2, Section 2):
+Conventions (PINO-Class-Project v3, Section 2):
 - Periodic unit square [0, 1)^2 with grid size N x N (default N = 32), cell area 1 / N^2.
 - Axis -2 is x with integer frequencies k_x in {0, 1, ..., N/2 - 1, -N/2, ..., -1}.
 - Axis -1 is y (rfft2 reduced axis) with integer frequencies k_y in {0, 1, ..., N/2}.

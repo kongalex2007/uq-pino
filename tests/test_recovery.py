@@ -100,6 +100,14 @@ def test_recovery_smoke_pairs_first_epoch_and_preserves_attempts(tmp_path):
             for mode in ("fixed", "fresh"):
                 metric = summary[f"{name}/{mode}/none"][checkpoint]
                 assert "train_label_projection" in metric and "gate_passed" in metric
+                assert metric["T_total_over_T_star"] == pytest.approx(
+                    metric["T_H_over_T_star"] + metric["T_Hc_over_T_star"], rel=1e-12
+                )
+                fields = torch.load(
+                    run / name / mode / "none" / f"{checkpoint}_eval_fields.pt", weights_only=True
+                )
+                assert set(fields) == {"mean_v", "mean_sq", "t_h_per", "t_hc_per"}
+                assert fields["t_h_per"].shape == (4,) and fields["t_hc_per"].shape == (4,)
             assert checkpoint in summary[f"{name}/paired/none"]
         for step in steps:
             saved = torch.load(run / name / "fixed/none" / f"{step}.pt", weights_only=True)
@@ -164,7 +172,37 @@ def test_replication_seed_builds_splits_and_carries_lambda(tmp_path):
     assert args["seed"] == 3 and args["sigma_u"] == data["sigma_u"]
     assert args["lambda_orig"] == pytest.approx(frozen["lambda_orig"], rel=1e-12)
     assert args["lambda_scaled"] == pytest.approx(frozen["lambda_orig"] * data["sigma_u"], rel=1e-12)
+    assert args["xi_ref"] == pytest.approx(setting.xi_ref, rel=1e-12)
+    assert args["lambda_tilde"] == pytest.approx(args["lambda_scaled"] * setting.xi_ref**4, rel=1e-12)
     # Shortened budgets are not the frozen protocol.
     assert args["protocol"] == "development" and args["scientific_run"] is False
     config = json.loads((tmp_path / "runs/seed3/attempt_001/fno/fixed/none/config.json").read_text())
     assert config["seed"] == 3
+
+
+def test_frozen_protocol_flag_order_and_smoke(monkeypatch):
+    recovery = _load_recovery_module()
+    monkeypatch.setattr(sys, "argv", ["train_recovery", "--all-arms", "--fno-save-steps", "375", "250"])
+    parsed = recovery.parse_args()
+    assert parsed.fno_save_steps == [250, 375]
+    assert parsed.frozen_protocol is True
+
+    monkeypatch.setattr(sys, "argv", ["train_recovery", "--smoke", "--all-arms"])
+    smoke = recovery.parse_args()
+    assert smoke.frozen_protocol is False
+
+
+def test_refresh_seeds_are_reproducible_and_disjoint_across_replications():
+    recovery = _load_recovery_module()
+    keys = {(seed, epoch): recovery.refresh_seed(seed, epoch)
+            for seed in range(4) for epoch in range(1, 80)}
+    assert len(set(keys.values())) == len(keys)
+    assert all(keys[0, epoch] == 100_000 + epoch for epoch in range(1, 80))
+    for pair, key in keys.items():
+        assert recovery.refresh_seed(*pair) == key
+    setting = PoissonSetting2()
+    mean = torch.zeros(3, 32, 32, dtype=torch.float64)
+    # These two previously generated the same innovations.
+    first = refresh_training_targets(setting, mean, 1.0, keys[1, 2])
+    second = refresh_training_targets(setting, mean, 1.0, keys[2, 1])
+    assert not torch.equal(first, second)

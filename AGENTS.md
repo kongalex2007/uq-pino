@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Guidance for agents working in this repo. The science lives in `PINO-Class-Project v2.md` and `PINO-Research-Extension.md`. This file only records how to work in the code.
+Guidance for agents working in this repo. The science lives in `PINO-Class-Project v3.md` and `PINO-Research-Extension v3.md`. Current status and seed-0 development evidence live in `PROJECT-STATUS.md`. Archived historical markdown files live in `oldmd/`. This file only records how to work in the code.
 
 ## Project
 
@@ -12,12 +12,14 @@ Guidance for agents working in this repo. The science lives in `PINO-Class-Proje
 | `scripts/check_math.py` | Section 5.1 mathematical checks |
 | `scripts/train_baselines.py` | Section 5.2 baselines, recovery gates, and the shared physics weight |
 | `scripts/train_recovery.py` | Fixed versus refreshed training labels at the frozen weight. Seed 0 (default) is development. `--seed N --all-arms` runs a replication seed under the frozen protocol |
-| `scripts/colab_train.sh` | Run baselines or `--recovery` on Colab and pull `runs/` and `data/` back |
+| `scripts/evaluate_recovery.py` | Re-score a complete run on validation families, bootstrap paired arms and plot results in `runs/evaluation/` |
+| `scripts/colab_train.sh` | Run baselines, `--recovery`, or `--evaluate` on Colab and pull `runs/` and `data/` back |
 | `scripts/agent_log.py` | Append and read the sequential agent event log |
 | `tests/` | Pytest. Math checks and a short training path |
 | `data/` | Generated splits (`*.pt`). Rebuild; do not hand-edit |
 | `runs/` | Checkpoints and JSON logs. Local artifacts |
-| `agent/events.jsonl` | Append-only handoff log. Local. One JSON object per line |
+| `agent/` | Agent communication. Primary notes are `agent/<task_id>.md`. `events.jsonl` is the append-only status log. Both are local |
+| `oldmd/` | Archived prior plan versions and Phase-1 audit snapshots |
 
 ## Commands
 
@@ -28,7 +30,6 @@ uv run pytest
 uv run python scripts/check_math.py
 uv run python scripts/train_baselines.py --smoke
 uv run python scripts/train_recovery.py --smoke
-uv run python scripts/train_recovery.py --seed 1 --all-arms
 uv run python scripts/agent_log.py show
 uv run python scripts/agent_log.py append
 ```
@@ -37,12 +38,28 @@ uv run python scripts/agent_log.py append
 
 `--smoke` is a pipeline check, not a scientific run. Full training defaults are in `scripts/train_baselines.py` (`--n-train 1000`, linear 80 epochs, FNO 40 epochs). A failed FNO recovery gate does not choose lambda. One latent-RMS or epoch-budget change is a rerun (`--latent-rms`, `--fno-epochs`), not an automatic search.
 
+## Compute
+
+Run pytest, `scripts/check_math.py`, and `--smoke` on the local machine. Run full training and full checkpoint scoring on a Colab GPU.
+
+`scripts/colab_train.sh` is the Colab launcher. Arguments pass through to `scripts/train_baselines.py`; `--recovery` switches it to `scripts/train_recovery.py`, and `--evaluate` switches it to `scripts/evaluate_recovery.py`. It uploads this tree (plus the target run for `--evaluate`), runs on the VM, and unpacks new files under `runs/` and `data/` without overwriting local files. `COLAB_GPU` defaults to `T4` (`L4`, `G4`, `A100`, `H100`, or `cpu`). `COLAB_KEEP=1` leaves the session up; otherwise the script stops it.
+
+```bash
+scripts/colab_train.sh --recovery --seed 1 --all-arms
+scripts/colab_train.sh --evaluate --run runs/section_5_2/seed1/attempt_001
+COLAB_GPU=A100 scripts/colab_train.sh --recovery --all-arms
+```
+
+Full scoring with `scripts/evaluate_recovery.py` (`--run`, and `--resume` while checkpoints remain) is a Colab job (`scripts/colab_train.sh --evaluate ...`, where `--device` defaults to `cuda` on GPU). `--fields` and `--compare` read cached results and may run locally.
+
 ## Working rules
 
 - The test split is written, then left untouched. Gates and the physics-weight pilot use validation only.
-- Recovery defaults to paired data-only fits. Use `--all-arms` for exploratory physics comparisons. The fresh branch changes training labels after the shared first epoch and stays separate from the fixed-pair project protocol.
+- Recovery defaults to paired data-only fits. On seed 0 (default), `--all-arms` runs exploratory physics comparisons; on a replication seed (`--seed N`, $N\neq 0$), `--all-arms` with default flags runs the frozen replication protocol. The fresh branch changes training labels after the shared first epoch and stays separate from the fixed-pair primary protocol.
+- Refresh draws use `refresh_seed(seed, epoch)` in `scripts/train_recovery.py`. Pair models and arms within an epoch and keep replication streams separate. The historical seed-0 sequence is unchanged.
+- `scripts/evaluate_recovery.py` uses validation only. For cached fields and between-seed reporting see `PROJECT-STATUS.md`. Keep input families paired and exclude development runs from replication summaries.
 - Do not rescale lambda by the number of physics draws `M`.
-- Seed 0 is development only. The replication protocol is frozen in `PINO-Class-Project v2.md` (Frozen protocol for replication): FNO lr 2e-4, validation every 25 steps in the first FNO epoch, and FNO checkpoints at steps 250 and 375 plus selected and final. `scripts/train_recovery.py` has these defaults (`--fno-save-steps`). Run replication seeds with `train_recovery.py --seed N --all-arms`, not `train_baselines.py`, which reruns the lambda pilot and defaults to attempt_004's FNO lr of 1e-3. Replication carries `lambda_orig` from attempt_004 and sets `lambda_scaled = lambda_orig * sigma_u` per split. Do not tune before replication.
+- Seed 0 is development only. The replication protocol is frozen in `PINO-Class-Project v3.md` (Frozen protocol for replication): FNO lr 2e-4, validation every 25 steps in the first FNO epoch, and FNO checkpoints at steps 250 and 375 plus selected and final. `scripts/train_recovery.py` has these defaults (`--fno-save-steps`) and saves per-checkpoint `{checkpoint}_eval_fields.pt` alongside `xi_ref` and `lambda_tilde`. Run replication seeds on Colab with `scripts/colab_train.sh --recovery --seed N --all-arms`. `train_baselines.py` reruns the lambda pilot and defaults to attempt_004's FNO lr of 1e-3. Replication carries `lambda_orig` from attempt_004 and sets `lambda_scaled = lambda_orig * sigma_u` per split. Do not tune before or during replication.
 - Keep Fourier conventions in code: `rfft2` conjugate symmetry on `k_y = 0`, Hermitian weights (interior columns 2, DC and Nyquist 1), and `H+` of 336 hidden representatives. `tests/test_math_checks.py` and `scripts/check_math.py` are the check for these.
 - Both models (linear Fourier operator, then latent FNO) and the six physics arms stay matched on the combined energy score. Do not drop an arm or model to make a run pass.
 - Training writes a new `runs/.../attempt_NNN/` directory. Do not overwrite an existing attempt.
@@ -50,7 +67,7 @@ uv run python scripts/agent_log.py append
 
 ## Handoff schema
 
-When one agent hands work to another, the handoff is one JSON object and nothing else the receiver must parse. Prose around it is optional for a human. Required facts live only in the object. Schema id is `uq-pino.agent-task/v1`. A receiver rejects any other `schema` value.
+When one agent hands work to another, the status the receiver parses is one JSON object in `agent/events.jsonl`. The primary writeup is `agent/<task_id>.md`. Required machine facts live only in the object. Schema id is `uq-pino.agent-task/v1`. A receiver rejects any other `schema` value.
 
 Every payload includes every key below. Use `""`, `{}`, or `[]` when a value is empty. Do not omit a key, and do not add a key at the top level. `inputs` and `outputs` may contain whatever keys the task needs. Strings are UTF-8. Numbers are JSON numbers (`null` for a missing or non-finite number, never `NaN`). Paths in `artifacts` are repo-relative and must exist at send time.
 
@@ -87,11 +104,15 @@ Every payload includes every key below. Use `""`, `{}`, or `[]` when a value is 
 }
 ```
 
-## Event log
+## Agent folder
 
-Agents share state through `agent/events.jsonl`, not by running at the same time. Read it with `show` before doing anything. The latest line for a `task_id` is that task's state. One task may be open (`pending`, `in_progress`, or `blocked`). Finish it, or continue the same `task_id`, before opening another.
+Agents communicate through `agent/`, and they do not run at the same time. Before doing anything, read the `agent/*.md` notes and `uv run python scripts/agent_log.py show`.
 
-Write a line only through `scripts/agent_log.py append`. Do not edit or delete earlier lines. Append when work starts (`in_progress`) and again on each status change. Put the action in `inputs` and `outputs`. Do not log every tool call.
+Primary communication is `agent/<task_id>.md`. Write that file when the task starts and update it on each status change. Record what you are doing, what you found, and what the next agent should do. Keep it short and point at repo paths. That file is the note the next agent reads.
+
+`agent/events.jsonl` is the status log. The latest line for a `task_id` is that task's state. One task may be open (`pending`, `in_progress`, or `blocked`). Finish it, or continue the same `task_id`, before opening another.
+
+Write the markdown before the event that lists it, and include `agent/<task_id>.md` in `artifacts`. Write a line only through `scripts/agent_log.py append`. Do not edit or delete earlier lines. Append when work starts (`in_progress`) and again on each status change. Put the action in `inputs` and `outputs`. Do not log every tool call. Leave required schema fields in the JSON object. Notes and the event log are local.
 
 Allowed moves:
 
@@ -105,7 +126,26 @@ Allowed moves:
 
 Each line is one `uq-pino.agent-task/v1` object from the handoff schema. `depends_on` entries must already be `done`. The script rejects a second open task, a bad schema, a missing artifact, and an illegal move.
 
-## Update rules
+## Main documentation
+
+The current documents are the markdown files at the repo root. `oldmd/` is the archive. `agent/*.md` notes are local agent communication, not the project record.
+
+| File | Owns |
+| --- | --- |
+| `PINO-Class-Project v3.md` | Part I question, theory, experiment design, and the frozen replication protocol |
+| `PINO-Research-Extension v3.md` | Part II plan |
+| `PROJECT-STATUS.md` | Progress, seed-0 evidence, remaining tasks, and any command that file already states. Its document map lists these roles |
+| `AGENTS.md` | How to work in the code |
+
+Keep one current file per role. When a fact already appears in more than one current file, edit every copy in the same change. Check the sentence against the code or the cited artifact before writing it, and delete a sentence that no longer matches.
+
+- A new result, a finished run, or a change in what is done versus pending goes in `PROJECT-STATUS.md`. Leave that number out of the plans and out of this file.
+- A change to the research question, propositions, or experiment design goes in the plan that owns it. If that change also changes a command, split rule, lambda, Fourier layout, or attempt directory, update this file in the same change.
+- A command, path, or procedure that `PROJECT-STATUS.md` already states is updated there whenever it is updated here.
+- To supersede a plan, move the old file into `oldmd/` and update the document map in `PROJECT-STATUS.md` plus the pointers in this file and the other plan. Leave one current version.
+- Record new work in the current files. Leave `oldmd/` as the archive.
+
+### This file
 
 Update this file in the same change when any of these become true:
 
@@ -118,7 +158,7 @@ Update this file in the same change when any of these become true:
 Leave this file unchanged when:
 
 - You only change numerical results, seeds, or logs under `runs/`.
-- The research question, propositions, or experiment design change. Edit `PINO-Class-Project v2.md` or `PINO-Research-Extension.md` instead, and point here only if the code workflow changes.
+- The research question, propositions, or experiment design change. Edit `PINO-Class-Project v3.md` or `PINO-Research-Extension v3.md` instead, and point here only if the code workflow changes.
 - The note is a one-off task, a preference, or something already enforced by a test.
 
 When you do edit this file: keep it short, name the path or command, and check the claim against the code before writing it. Delete a rule that the code no longer follows.

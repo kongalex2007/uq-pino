@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Section 5.2: train both no-physics baselines, then freeze one physics weight.
 
-Order, matching PINO-Class-Project v2:
+Order, matching PINO-Class-Project v3:
   1. Verify the analytic linear gains a_k^* = |xi|^{-2} and b_k^* = sqrt(S_k)/|xi|^2.
   2. Fit the linear Fourier operator with no physics.
   3. Time and fit the latent FNO with no physics.
@@ -253,7 +253,12 @@ def score_model(
     dump_json(out_dir / "eval.json", eval_to_dict(result))
     dump_json(out_dir / "gate.json", gate_to_dict(report))
     torch.save(
-        {"mean_v": result.mean_v, "mean_sq": result.mean_sq, "t_h_per": result.t_h_per},
+        {
+            "mean_v": result.mean_v,
+            "mean_sq": result.mean_sq,
+            "t_h_per": result.t_h_per,
+            "t_hc_per": result.t_hc_per,
+        },
         out_dir / "eval_fields.pt",
     )
     return result, report
@@ -409,7 +414,7 @@ def main() -> int:
     dump_json(args.out_dir / "arguments.json", {k: str(v) if isinstance(v, Path) else v for k, v in vars(args).items()})
 
     print("=" * 86)
-    print("PINO-Class-Project v2 · Section 5.2 baselines and physics-weight pilot")
+    print("PINO-Class-Project v3 · Section 5.2 baselines and physics-weight pilot")
     if args.smoke:
         print("SMOKE RUN. Diagnostic only. No weight will be frozen.")
     print("=" * 86)

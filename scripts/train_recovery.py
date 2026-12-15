@@ -8,14 +8,15 @@ the intervention. This ablation changes label exposure and the FNO learning
 rate relative to attempt_004 and cannot replace the original project protocol.
 
 Run from the repo root with uv run python scripts/train_recovery.py [--smoke].
-Use --all-arms for matched exploratory physics comparisons at the frozen weight.
+Use --all-arms on seed 0 for exploratory physics comparisons at the frozen weight.
 FNO weights are also saved and scored at common optimizer steps (default 250
 and 375) so arms can be compared at matched steps as well as at selection.
 
-Replication: --seed N builds or loads data/setting2_seedN.pt with the reference
-split sizes and trains under the frozen protocol without a new lambda pilot.
-The reference weight is carried in original units, lambda_scaled = lambda_orig *
-sigma_u of the new training split. Results go to runs/section_5_2/seedN/.
+Replication: --seed N --all-arms builds or loads data/setting2_seedN.pt with
+the reference split sizes and trains under the frozen protocol without a new
+lambda pilot. The reference weight is carried in original units, lambda_scaled =
+lambda_orig * sigma_u of the new training split. Results go to
+runs/section_5_2/seedN/.
 """
 
 from __future__ import annotations
@@ -26,6 +27,7 @@ import math
 from dataclasses import asdict
 from pathlib import Path
 
+import numpy as np
 import torch
 
 from train_baselines import EVAL_SEED_OFFSET, cpu_state, dump_json, reserve_attempt
@@ -43,11 +45,20 @@ ROOT = Path("runs/section_5_2/seed0")
 REFRESH_SEED = 100_000
 VALIDATION_SEED = 40_000
 PROBE_SEED = 60_000
-# Frozen replication protocol (PINO-Class-Project v2.md, "Frozen protocol for replication").
+# Frozen replication protocol (PINO-Class-Project v3.md, "Frozen protocol for replication").
 FROZEN = {
     "lr_fno": 2e-4, "fno_epochs": 40, "linear_epochs": 80, "first_epoch_val_every": 25,
     "fno_save_steps": [250, 375], "width": DEFAULT_WIDTH, "weight_decay": 1e-4, "all_arms": True,
 }
+FROZEN_SIZES = {"n_train": 1000, "n_val": 200, "n_test": 400, "n_completions": 8}
+
+
+def refresh_seed(seed: int, epoch: int) -> int:
+    """Pair arms by epoch without shifting one replication's draws into the next."""
+    if seed == 0:
+        return REFRESH_SEED + epoch  # Preserve the historical development stream.
+    sequence = np.random.SeedSequence([REFRESH_SEED, seed, epoch])
+    return int(sequence.generate_state(1)[0])
 
 
 def parse_args() -> argparse.Namespace:
@@ -73,7 +84,6 @@ def parse_args() -> argparse.Namespace:
         parser.error("--smoke does not take --seed.")
     if args.seed is not None and args.seed < 0:
         parser.error("--seed must be non-negative.")
-    args.frozen_protocol = all(getattr(args, key) == value for key, value in FROZEN.items())
     if args.smoke:
         args.width = 4
         args.linear_epochs = args.fno_epochs = 2
@@ -86,6 +96,7 @@ def parse_args() -> argparse.Namespace:
         parser.error("Use positive width and validation interval, and at least two epochs per model.")
     if not math.isfinite(args.lr_fno) or args.lr_fno <= 0 or not math.isfinite(args.weight_decay) or args.weight_decay < 0:
         parser.error("Use a positive finite learning rate and nonnegative finite weight decay.")
+    args.frozen_protocol = (not args.smoke) and all(getattr(args, key) == value for key, value in FROZEN.items())
     return args
 
 
@@ -195,6 +206,16 @@ def score_checkpoint(
     metrics = eval_to_dict(result)
     metrics["T_H_over_T_star"] = result.t_h / t_star
     metrics["T_Hc_over_T_star"] = result.t_hc / t_star
+    metrics["T_total_over_T_star"] = result.t_total / t_star
+    torch.save(
+        {
+            "mean_v": result.mean_v,
+            "mean_sq": result.mean_sq,
+            "t_h_per": result.t_h_per,
+            "t_hc_per": result.t_hc_per,
+        },
+        dest / f"{checkpoint}_eval_fields.pt",
+    )
     for split_name, split in (("train", train), ("val", val)):
         metrics[f"{split_name}_label_projection"] = label_projection(
             model, grid, split, config.batch_size, config.val_draws, config.seed + PROBE_SEED,
@@ -241,23 +262,29 @@ def main() -> None:
         raise SystemExit(f"--fno-save-steps exceeds the FNO budget of {fno_budget} steps.")
     arms = PHYSICS_ARMS if args.all_arms else ("none",)
     replication = not args.smoke and data["seed"] != source["seed"]
-    protocol = "frozen_replication" if replication and args.frozen_protocol else "development"
+    frozen_sizes = (not args.smoke) and all(source.get(key) == value for key, value in FROZEN_SIZES.items())
+    protocol = "frozen_replication" if replication and args.frozen_protocol and frozen_sizes else "development"
     out = reserve_attempt(args.out_dir or parent)
     print(f"{protocol} | validation only | {out} | {device} | lambda_scaled={lam:.8g}")
     dump_json(out / "arguments.json", {
         **{k: str(v) if isinstance(v, Path) else v for k, v in vars(args).items()},
         "out_dir": str(out), "device": device, "seed": seed, "arms": arms, "sigma_u": sigma,
-        "T_star_scaled": t_star, "lambda_scaled": lam, "lambda_orig": lam / sigma,
+        "T_star_scaled": t_star, "xi_ref": setting.xi_ref,
+        "lambda_scaled": lam, "lambda_orig": lam / sigma, "lambda_tilde": lam * setting.xi_ref**4,
         "kappa_full_sample": lam * t_star, "protocol": protocol,
         "scientific_run": protocol == "frozen_replication",
         "lambda_rule": "lambda_orig from the reference times this split's sigma_u",
         "reference": None if args.smoke else str(args.reference),
-        "refresh_seed_plus_epoch": seed + REFRESH_SEED, "eval_seed": seed + EVAL_SEED_OFFSET,
+        "refresh_seeds_by_epoch_index": {
+            str(epoch): refresh_seed(seed, epoch)
+            for epoch in range(1, max(args.linear_epochs, args.fno_epochs))
+        },
+        "eval_seed": seed + EVAL_SEED_OFFSET,
         "probe_seed": seed + PROBE_SEED, "eval_draws": eval_draws,
     })
 
     def refresh(epoch: int) -> torch.Tensor:
-        return refresh_training_targets(setting, train["m_star"], sigma, seed + REFRESH_SEED + epoch)
+        return refresh_training_targets(setting, train["m_star"], sigma, refresh_seed(seed, epoch))
 
     summary = {}
     for name in ("linear", "fno"):

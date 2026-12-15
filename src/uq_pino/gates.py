@@ -49,6 +49,7 @@ class EvalResult:
     mean_v: torch.Tensor
     mean_sq: torch.Tensor
     t_h_per: torch.Tensor
+    t_hc_per: torch.Tensor
 
 
 @dataclass
@@ -101,6 +102,7 @@ def evaluate_model(
     sum_v = torch.zeros((grid.n, grid.n // 2 + 1), dtype=grid.dtype, device=grid.device)
     sum_sq = torch.zeros_like(sum_v)
     t_h_per = torch.empty(n_inputs, dtype=torch.float64)
+    t_hc_per = torch.empty(n_inputs, dtype=torch.float64)
     sum_rel = 0.0
     sum_energy = 0.0
     sum_field = 0.0
@@ -121,6 +123,7 @@ def evaluate_model(
         sum_v = sum_v + diag.v_hat_k.sum(dim=0)
         sum_sq = sum_sq + debiased.sum(dim=0)
         t_h_per[index] = diag.T_H.detach().double().cpu()
+        t_hc_per[index] = diag.T_H_comp.detach().double().cpu()
         relative = spatial_l2_norm(predictions.mean(dim=1) - m_batch) / spatial_l2_norm(m_batch).clamp_min(1e-12)
         sum_rel += float(relative.sum().item())
         residual = poisson_residual_hat(predictions, f_batch, grid)
@@ -164,6 +167,7 @@ def evaluate_model(
         mean_v=mean_v,
         mean_sq=mean_sq,
         t_h_per=t_h_per,
+        t_hc_per=t_hc_per,
     )
 
 

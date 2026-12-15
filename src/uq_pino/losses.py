@@ -1,6 +1,6 @@
 """Combined energy score, physics residual losses, and T(Q) diagnostics.
 
-Implements the matched training and evaluation objectives from PINO-Class-Project v2:
+Implements the matched training and evaluation objectives from PINO-Class-Project v3:
 - Combined energy score S(Q, y) = ES_{L2}(Q, y) + sum_{k in H+} ES_2(Q_k, P_k y),
   summing all 336 pair scores without averaging, with unbiased D(D-1) spread term.
 - Distance-based estimator using d(u, v) = ||u - v||_{L2} + sum_{k in H+} ||P_k(u - v)||_2.

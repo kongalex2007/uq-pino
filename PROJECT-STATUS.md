@@ -1,0 +1,102 @@
+# Project Status & Seed-0 Development Record
+
+## 1. Document map
+
+| Path | Role |
+| --- | --- |
+| [`PINO-Class-Project v3.md`](PINO-Class-Project%20v3.md) | Active Part I research plan (Setting 2 hidden-forcing Poisson, theory, frozen replication protocol) |
+| [`PINO-Research-Extension v3.md`](PINO-Research-Extension%20v3.md) | Active Part II post-course plan (Setting 1 deterministic reliability, Darcy, $H^{-2}$ preconditioning, cross-resolution transfer) |
+| [`AGENTS.md`](AGENTS.md) | Code workflow, commands, working rules, handoff schema, and the rules for keeping these root documents consistent |
+| [`PROJECT-STATUS.md`](PROJECT-STATUS.md) | This file: current progress, consolidated seed-0 development evidence, and remaining tasks |
+| `oldmd/` | Archived historical snapshots (`PINO-Class-Project v2.md`, `PINO-Research-Extension.md`, `attempt_006_summary.md`, `research-audit-1.md`, `research-audit-1-review.md`) |
+
+## 2. Current state of Part I (`uq-pino`)
+
+- **Section 5.1 mathematical verification:** Complete (`uv run python scripts/check_math.py` passes all 8 checks).
+- **Test suite:** `uv run pytest` passes (`tests/test_math_checks.py`, `tests/test_training.py`, `tests/test_recovery.py`, `tests/test_evaluation.py`, `tests/test_agent_log.py`). The recovery smoke test pins `OMP_NUM_THREADS=1` and `MKL_NUM_THREADS=1` to eliminate multithreaded float32 reduction drift across paired runs.
+- **Seed 0 development (`attempt_001`–`attempt_006`):** Complete. Validation only; the held-out test split (`data/setting2_seed0.pt`) has never been evaluated.
+- **Frozen replication protocol:** Implemented in [`scripts/train_recovery.py`](scripts/train_recovery.py) and documented in [`PINO-Class-Project v3.md`](PINO-Class-Project%20v3.md#frozen-protocol-for-replication). Replication seeds carry $\lambda_{\rm orig}=5.0757\times 10^{-7}$ from `attempt_004` and set $\lambda_{\rm scaled}=\lambda_{\rm orig}\sigma_u$ per split (giving $\kappa=0.297$ on seed 1 and $\kappa=0.299$ on seed 2).
+- **Per-checkpoint diagnostics:** `scripts/train_recovery.py` now saves `{checkpoint}_eval_fields.pt` (`mean_v`, `mean_sq`, `t_h_per`, `t_hc_per`), `T_total_over_T_star`, `xi_ref`, and `lambda_tilde` for every scored checkpoint.
+
+## 3. Seed-0 development evidence (`attempt_004`–`attempt_006`)
+
+All seed-0 runs are **development only** (`scientific_run: false` in `attempt_006`). They established the frozen physics weight, diagnosed late fixed-label FNO memorization, and motivated the frozen replication protocol.
+
+### 3.1 Pilot and weight freeze (`attempt_004`)
+
+- Linear baseline passed both recovery gates ($0/336$ failing representatives, $T_{\mathcal H}/T_*=1.0005$).
+- FNO baseline (`lr=1e-3`) passed the aggregate gate ($T_{\mathcal H}/T_*=0.9689$ at epoch 0) but failed the per-mode variance gate on $15/336$ independent representatives (none on $k_y=0$) and collapsed by epoch 40 ($T_{\mathcal H}/T_*\approx 1.8\times 10^{-4}$).
+- The linear model alone voted on the frozen weight in [`runs/section_5_2/seed0/attempt_004/frozen_lambda.json`](runs/section_5_2/seed0/attempt_004/frozen_lambda.json):
+  - $\sigma_u = 0.068791$, $T_*^{\rm scaled} = 8.5920\times 10^6$, $\xi_{\rm ref} = 35.9275$
+  - $\lambda_{\rm scaled} = 3.4916\times 10^{-8}$, $\lambda_{\rm orig} = 5.0757\times 10^{-7}$, $\tilde\lambda = 0.05818$, $\kappa_{\rm full} = 0.3000$.
+
+### 3.2 Six-arm paired comparison (`attempt_006`, validation only)
+
+All 24 fits (2 models $\times$ 2 label policies $\times$ 6 physics arms) completed with finite metrics in 91.8 minutes of summed fit time. Because `attempt_006` changed the FNO learning rate ($10^{-3}\to 2\times 10^{-4}$), added first-epoch checks every 25 steps, and isolated validation randomness, **the fixed-label linear model is the primary seed-0 comparison; refreshed linear is a robustness check; both FNO comparisons are exploratory.**
+
+Selected-checkpoint point estimates on the 200 validation inputs (64 draws/input; from [`runs/section_5_2/seed0/attempt_006/recovery_summary.json`](runs/section_5_2/seed0/attempt_006/recovery_summary.json)):
+
+#### Hidden physics-weighted variance ratio $T_{\mathcal H}/T_*$ (oracle $= 1$)
+
+| Physics arm | Linear fixed (primary) | Linear fresh | FNO fixed (exploratory) | FNO fresh (exploratory) |
+| --- | ---: | ---: | ---: | ---: |
+| No physics | 0.9975 | 1.0006 | 1.0134 | 0.9990 |
+| Full sample | 0.6586 | 0.6608 | 0.6648 | 0.6502 |
+| Mean of 4 | 0.8784 | 0.8809 | 0.8882 | 0.8789 |
+| Mean of 16 | 0.9640 | 0.9668 | 0.9776 | 0.9657 |
+| Unbiased mean | 0.9975 | 1.0005 | 1.0097 | 0.9991 |
+| Observed sample | 0.9975 | 1.0006 | 1.0094 | 1.0012 |
+
+#### Total physics-weighted variance ratio $T/T_*$
+
+| Physics arm | Linear fixed | Linear fresh | FNO fixed | FNO fresh |
+| --- | ---: | ---: | ---: | ---: |
+| No physics | 0.9975 | 1.0006 | 1.0302 | 1.0303 |
+| Full sample | 0.6586 | 0.6608 | 0.6707 | 0.6522 |
+| Mean of 4 | 0.8784 | 0.8809 | 0.8993 | 0.8858 |
+| Mean of 16 | 0.9640 | 0.9668 | 0.9923 | 0.9819 |
+| Unbiased mean | 0.9975 | 1.0005 | 1.0278 | 1.0302 |
+| Observed sample | 0.9975 | 1.0006 | 1.0199 | 1.0184 |
+
+The following observations use training-time point estimates. The [paired validation report](runs/evaluation/seed0/attempt_002/report/summary.md) adds intervals from a separate CUDA evaluation. Cross-seed replication remains pending.
+
+- **Ordering:** Every architecture and label policy followed $T_{\rm sample} < T_{\rm mean,4} < T_{\rm mean,16} < T_{\rm unbiased}$ (contraction of ~34–35%, ~12%, and ~3.3–3.5% for full sample, mean-4, and mean-16; unbiased and observed-only controls within 0.4% of baseline).
+- **Frequency dependence (linear exact gains):** All 336/336 independent hidden modes contracted under each biased arm for both policies. For fixed-label full-sample physics, shell-9 modal variance dropped to $0.7980$ of truth and shell-15 dropped to $0.5579$, matching the $|\xi_k|^4$ residual weighting. Exact learned mean relative $L^2$ error was $0.0152\%$ (no physics) vs. $0.0114\%$ (full sample); most of the 64-draw sampled-mean difference ($6.73\%$ vs. $5.76\%$) came from lower Monte Carlo spread.
+- **Selected vs. final FNO checkpoints (memorization vs. suppression):** All six fixed-label FNO arms selected step 250 or 375 (epochs 2–3) and collapsed by epoch 40 ($T_{\mathcal H}/T_* \in [0.0017, 0.0025]$, training-label projections $0.984\text{–}0.993$, validation projections $\approx 0$). Refreshed-label FNO arms retained variance through epoch 40 ($T_{\mathcal H}/T_* \in [0.6502, 0.9975]$).
+- **Control mean & spurious-variance effects (refreshed FNO diagnostic):** A targeted 16-draw paired validation check on the selected refreshed FNO weights found that both `observed_sample` and `unbiased_mean` reduced the debiased observed-mode mean residual relative to `none` ($5.867\times 10^{-5}\to 2.920\times 10^{-5}$ and $3.453\times 10^{-5}$, 95% paired bootstrap CIs excluding zero), and `observed_sample` reduced spurious variance $T_{\mathcal H^c}/T_*$ from $0.03136$ to $0.01724$ (roughly half on observed modes and half outside $\mathcal O\cup\mathcal H$).
+
+## 4. Remaining work
+
+### Part I (Class project — [`PINO-Class-Project v3.md`](PINO-Class-Project%20v3.md))
+
+**Analysis protocol.** The [v3 decision rules](PINO-Class-Project%20v3.md#paired-analysis-and-equivalence) specify a ±2% margin for the relative change in hidden physics-weighted variance versus the paired data-only baseline. The ±1% and ±5% margins are sensitivity checks. Decisions use strictly contained 95% intervals and require baseline recovery. The primary comparison uses the selected fixed-label weights. Development and refreshed-label results remain separate. Across replication seeds, hidden training innovations use a separate key for each (seed, epoch) pair. Seed 0 retains the historical draws.
+
+**Validation pipeline.** [evaluate_recovery.py](scripts/evaluate_recovery.py) scores all six arms, both models and both label policies, using every validation completion. The default source is attempt_006. Each invocation creates a fresh directory under `runs/evaluation/seed<N>/`. It leaves the source attempt intact. Run full checkpoint scoring on Colab (`scripts/colab_train.sh --evaluate ...`, where `--device` defaults to `cuda` on GPU); `--fields` and `--compare` may run locally. The device and evaluation batch size affect the random draws, so a re-evaluation can differ slightly from the original training-time diagnostics.
+
+```bash
+scripts/colab_train.sh --evaluate --run runs/section_5_2/seed0/attempt_006
+```
+
+- `manifest.json` and `<model>/<policy>/<checkpoint>/<arm>.npz` retain one row per validation family. The modal columns use the 336 independent representatives. Scores for all completions share the same predictions. All T terms use the full operator and are normalized by the oracle. The archived training gates determine baseline eligibility.
+- `report/summary.md` gives selected-checkpoint estimates. `estimates.csv` and `contrasts.csv` cover all checkpoints. Differences use arm minus reference, except `relative_t_h`, which divides that difference by the reference mean. `controls.csv` contains the three margin decisions. `modes.csv` contains per-frequency variance ratios and signed debiased squared mean errors. The report includes scalar, variance and spectral figures in PDF and PNG.
+- If inference is interrupted, resume with `scripts/colab_train.sh --evaluate --resume <eval_dir>` (or `uv run python scripts/evaluate_recovery.py --resume <eval_dir>` locally). It checks the manifest, skips completed checkpoint files and retries remaining checkpoints using the saved settings (including the recorded device).
+- To regenerate the complete seed 0 report, run `uv run python scripts/evaluate_recovery.py --fields runs/evaluation/seed0/attempt_002`. This writes a new report under `reports/` using cached measurements and the source run's gate files. The source paths in the manifest are relative to the repo root unless given as absolute paths.
+- Attempt_006 has selected and final checkpoints only. New frozen runs also supply steps 250 and 375 for every FNO arm. The evaluator rejects incomplete arm sets and missing scheduled checkpoints.
+
+**Seed 0 development evaluation complete.** The [Colab T4 evaluation](runs/evaluation/seed0/attempt_002/report/summary.md) scored all 48 selected and final checkpoints on 200 validation families with eight completions and 64 draws per input. All 12 selected-checkpoint adjacent comparisons supported the predicted total-variance ordering. Both controls met the ±2% hidden-variance criterion in all four selected model and label combinations. The final fixed-label FNO baseline failed recovery, so its [control decisions](runs/evaluation/seed0/attempt_002/report/controls.csv) are inconclusive. The 10,000 paired bootstrap resamples measure variation across validation families conditional on the fitted weights. The [partial CPU evaluation](runs/evaluation/seed0/attempt_001/partial_fixed_fno_best/summary.md) remains separate.
+
+**Replication and reporting remain pending.** Run seeds 1 and 2 under the frozen protocol, and seed 3 if compute permits. Keep all results, including failed baselines. For example, with first attempts and evaluation directories numbered 001, use the following commands from the repo root.
+
+```bash
+scripts/colab_train.sh --recovery --seed 1 --all-arms
+scripts/colab_train.sh --recovery --seed 2 --all-arms
+scripts/colab_train.sh --evaluate --run runs/section_5_2/seed1/attempt_001
+scripts/colab_train.sh --evaluate --run runs/section_5_2/seed2/attempt_001
+uv run python scripts/evaluate_recovery.py --compare runs/evaluation/seed1/attempt_001/report runs/evaluation/seed2/attempt_001/report
+```
+
+The comparison writes individual estimates and descriptive sample standard deviations to `runs/evaluation/between_seeds/`. A paired interval over inputs does not estimate variation across training seeds. Reserve the final held-out test evaluation for a single pass after the analysis and claims are frozen. This validation command has no test option.
+
+### Part II (Post-course extension — [`PINO-Research-Extension v3.md`](PINO-Research-Extension%20v3.md))
+
+- Not yet started. First code step when moving to Part II: generalize `SpectralConv2d` and `LatentFNO.check_grid` (`src/uq_pino/models.py`) from fixed `self.n = 32` to dynamic even grid sizes `(H, W)` for $32^2\to 256^2$ evaluation.

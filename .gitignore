@@ -15,8 +15,9 @@ build/
 data/*.pt
 runs/
 
-# Sequential agent handoff log (see AGENTS.md)
+# Local agent communication (see AGENTS.md)
 agent/events.jsonl
+agent/*.md
 
 # OS / editor
 .DS_Store

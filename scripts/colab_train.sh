@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
-# Run baseline or recovery training on a Colab GPU VM, then pull the results back.
+# Run baseline/recovery training or evaluation on a Colab GPU VM, then pull the results back.
 #
 #   scripts/colab_train.sh [train_baselines args...]
 #   scripts/colab_train.sh --smoke
 #   scripts/colab_train.sh --recovery [--smoke | --all-arms]
-#   COLAB_GPU=A100 scripts/colab_train.sh --seed 1 --fno-epochs 60
+#   scripts/colab_train.sh --evaluate [--run runs/section_5_2/seed0/attempt_006 ...]
+#   COLAB_GPU=A100 scripts/colab_train.sh --recovery --seed 1 --all-arms
 #
 # Env knobs:
 #   COLAB_GPU      T4 (default) | L4 | G4 | A100 | H100 | cpu
@@ -31,6 +32,9 @@ REMOTE=/content/uq-pino
 TRAIN_SCRIPT=train_baselines.py
 if [[ "${1:-}" == --recovery ]]; then
   TRAIN_SCRIPT=train_recovery.py
+  shift
+elif [[ "${1:-}" == --evaluate ]]; then
+  TRAIN_SCRIPT=evaluate_recovery.py
   shift
 fi
 
@@ -61,6 +65,43 @@ if [[ -d runs ]]; then
     find runs -name frozen_lambda.json -type f -print0 | while IFS= read -r -d '' pilot; do
       cp "$pilot" "$(dirname "$pilot")/arguments.json" "$WORK/stage/$(dirname "$pilot")/"
     done
+  elif [[ "$TRAIN_SCRIPT" == evaluate_recovery.py ]]; then
+    # Stage the target run (and any --fields/--resume/--compare dirs) needed for evaluation.
+    python3 - "$WORK/stage" "$@" <<'PY'
+import argparse, json, pathlib, shutil, sys
+
+stage = pathlib.Path(sys.argv[1])
+parser = argparse.ArgumentParser(add_help=False)
+parser.add_argument("--run", type=pathlib.Path)
+parser.add_argument("--fields", type=pathlib.Path)
+parser.add_argument("--resume", type=pathlib.Path)
+parser.add_argument("--compare", type=pathlib.Path, nargs="+")
+ns, _ = parser.parse_known_args(sys.argv[2:])
+
+paths = []
+if ns.compare:
+    paths.extend(ns.compare)
+elif ns.resume:
+    paths.append(ns.resume)
+elif ns.fields:
+    paths.append(ns.fields)
+else:
+    paths.append(ns.run or pathlib.Path("runs/section_5_2/seed0/attempt_006"))
+
+# --fields and --resume also read gate JSONs / checkpoints from the source run in manifest.json.
+for p in list(paths):
+    manifest = p / "manifest.json"
+    if manifest.is_file():
+        run_path = pathlib.Path(json.loads(manifest.read_text())["run"])
+        if run_path not in paths:
+            paths.append(run_path)
+
+for p in paths:
+    if not p.exists():
+        sys.exit(f"[colab_train] evaluation input not found: {p}")
+    dest = stage / p
+    shutil.copytree(p, dest, dirs_exist_ok=True)
+PY
   fi
 fi
 tar -czf "$WORK/bundle.tgz" -C "$WORK/stage" .

@@ -1,4 +1,4 @@
-"""Pytest suite for Section 5.1 mathematical checks of PINO-Class-Project v2."""
+"""Pytest suite for Section 5.1 mathematical checks of PINO-Class-Project v3."""
 
 from __future__ import annotations
 

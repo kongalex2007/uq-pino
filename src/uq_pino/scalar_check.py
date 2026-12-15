@@ -1,4 +1,4 @@
-"""One-coordinate numerical check from Section 3 of PINO-Class-Project v2.
+"""One-coordinate numerical check from Section 3 of PINO-Class-Project v3.
 
 For Y ~ N(0, 1) and forecast X ~ N(0, sigma^2) with mean fixed at zero and unit squared-residual
 weight, the population objective is:
@@ -73,7 +73,7 @@ def solve_scalar_minimizer(c: float, tol: float = 1e-14, max_iter: int = 100) ->
 
 
 def reproduce_scalar_table() -> list[ScalarTableRow]:
-    """Reproduce the four-row scalar table from Section 3 of PINO-Class-Project v2."""
+    """Reproduce the four-row scalar table from Section 3 of PINO-Class-Project v3."""
     specs = [
         ("None or unbiased mean in expectation", 0.0),
         ("Mean of 16", 1.0 / 16.0),

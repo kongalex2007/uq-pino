@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Section 5.1 mathematical verification suite for PINO-Class-Project v2.
+"""Section 5.1 mathematical verification suite for PINO-Class-Project v3.
 
 Checks every requirement in Section 5.1 ("Check the mathematics"):
   1. Reproduce the one-coordinate scalar table (Section 3) + Monte Carlo validation.
@@ -582,7 +582,7 @@ def main() -> int:
     args = parser.parse_args()
 
     print("=" * 86)
-    print("PINO-Class-Project v2 · Section 5.1 Mathematical Verification Suite")
+    print("PINO-Class-Project v3 · Section 5.1 Mathematical Verification Suite")
     print("=" * 86)
 
     setting = PoissonSetting2(n=32, obs_max_k=8, hid_max_k=15, dtype=torch.float64, device="cpu")
