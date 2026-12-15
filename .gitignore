@@ -18,6 +18,7 @@ runs/
 # Local agent communication (see AGENTS.md)
 agent/events.jsonl
 agent/*.md
+.claude/
 
 # OS / editor
 .DS_Store
