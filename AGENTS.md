@@ -8,11 +8,13 @@ Guidance for agents working in this repo. The science lives in `PINO-Class-Proje
 
 | Path | Role |
 | --- | --- |
-| `src/uq_pino/` | Library: Poisson setting, Fourier helpers, losses, models, training, gates, pilot |
+| `src/uq_pino/` | Library: Poisson setting, Fourier helpers, losses, models, training, gates, pilot, exact linear population solver |
 | `scripts/check_math.py` | Section 5.1 mathematical checks |
 | `scripts/train_baselines.py` | Section 5.2 baselines, recovery gates, and the shared physics weight |
 | `scripts/train_recovery.py` | Fixed versus refreshed training labels at the frozen weight. Seed 0 (default) is development. `--seed N --all-arms` runs a replication seed under the frozen protocol |
 | `scripts/evaluate_recovery.py` | Re-score a complete run on validation (default) or held-out test (`--split test`, frozen replication only), bootstrap paired arms and plot results in `runs/evaluation/` or `runs/test_evaluation/` |
+| `scripts/population_optimum.py` | Solve the exact linear population optimum $J_c(b)$ and compare against cached seeds 1–2 held-out test reports under `runs/exploratory/population_optimum/` |
+| `scripts/exploratory_lambda_sweep.py` | Exploratory validation-only $\lambda$ sweep for `linear/fixed` on seed 0 (`data/setting2_seed0.pt`, test split untouched) under `runs/exploratory/lambda_sweep/` |
 | `scripts/colab_train.sh` | Run baselines, `--recovery`, or `--evaluate` on Colab and pull `runs/` and `data/` back |
 | `scripts/vast-train.sh` | Run baselines, `--recovery`, or `--evaluate` on Vast.ai via rsync/SSH and pull new files back without overwriting |
 | `scripts/agent_log.py` | Append and read the sequential agent event log |
