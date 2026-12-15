@@ -14,6 +14,7 @@ Guidance for agents working in this repo. The science lives in `PINO-Class-Proje
 | `scripts/train_recovery.py` | Fixed versus refreshed training labels at the frozen weight. Seed 0 (default) is development. `--seed N --all-arms` runs a replication seed under the frozen protocol |
 | `scripts/evaluate_recovery.py` | Re-score a complete run on validation families, bootstrap paired arms and plot results in `runs/evaluation/` |
 | `scripts/colab_train.sh` | Run baselines, `--recovery`, or `--evaluate` on Colab and pull `runs/` and `data/` back |
+| `scripts/vast-train.sh` | Run baselines, `--recovery`, or `--evaluate` on Vast.ai via rsync/SSH and pull new files back without overwriting |
 | `scripts/agent_log.py` | Append and read the sequential agent event log |
 | `tests/` | Pytest. Math checks and a short training path |
 | `data/` | Generated splits (`*.pt`). Rebuild; do not hand-edit |
