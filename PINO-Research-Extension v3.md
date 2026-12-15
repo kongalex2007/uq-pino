@@ -1,4 +1,4 @@
-# When does physics supervision make a neural operator overconfident?
+   # When does physics supervision make a neural operator overconfident?
 
 **Part II · Post-course research plan (v3) · Error, variance and cross-resolution calibration**
 

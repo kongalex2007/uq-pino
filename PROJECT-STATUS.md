@@ -1,4 +1,4 @@
-# Project Status & Seed-0 Development Record
+# Project Status & Validation Record
 
 ## 1. Document map
 
@@ -7,16 +7,17 @@
 | [`PINO-Class-Project v3.md`](PINO-Class-Project%20v3.md) | Active Part I research plan (Setting 2 hidden-forcing Poisson, theory, frozen replication protocol) |
 | [`PINO-Research-Extension v3.md`](PINO-Research-Extension%20v3.md) | Active Part II post-course plan (Setting 1 deterministic reliability, Darcy, $H^{-2}$ preconditioning, cross-resolution transfer) |
 | [`AGENTS.md`](AGENTS.md) | Code workflow, commands, working rules, handoff schema, and the rules for keeping these root documents consistent |
-| [`PROJECT-STATUS.md`](PROJECT-STATUS.md) | This file: current progress, consolidated seed-0 development evidence, and remaining tasks |
+| [`PROJECT-STATUS.md`](PROJECT-STATUS.md) | This file: current progress, consolidated seed-0 development evidence, frozen replication results (seeds 1–2), and remaining tasks |
 | `oldmd/` | Archived historical snapshots (`PINO-Class-Project v2.md`, `PINO-Research-Extension.md`, `attempt_006_summary.md`, `research-audit-1.md`, `research-audit-1-review.md`) |
 
 ## 2. Current state of Part I (`uq-pino`)
 
 - **Section 5.1 mathematical verification:** Complete (`uv run python scripts/check_math.py` passes all 8 checks).
-- **Test suite:** `uv run pytest` passes (`tests/test_math_checks.py`, `tests/test_training.py`, `tests/test_recovery.py`, `tests/test_evaluation.py`, `tests/test_agent_log.py`). The recovery smoke test pins `OMP_NUM_THREADS=1` and `MKL_NUM_THREADS=1` to eliminate multithreaded float32 reduction drift across paired runs.
-- **Seed 0 development (`attempt_001`–`attempt_006`):** Complete. Validation only; the held-out test split (`data/setting2_seed0.pt`) has never been evaluated.
+- **Test suite:** `uv run pytest` passes (`46 passed` across `tests/test_math_checks.py`, `tests/test_training.py`, `tests/test_recovery.py`, `tests/test_evaluation.py`, `tests/test_agent_log.py`). The recovery smoke test pins `OMP_NUM_THREADS=1` and `MKL_NUM_THREADS=1` to eliminate multithreaded float32 reduction drift across paired runs.
+- **Seed 0 development (`attempt_001`–`attempt_006` + evaluation `attempt_002`):** Complete. Validation only; the held-out test split (`data/setting2_seed0.pt`) has never been evaluated.
 - **Frozen replication protocol:** Implemented in [`scripts/train_recovery.py`](scripts/train_recovery.py) and documented in [`PINO-Class-Project v3.md`](PINO-Class-Project%20v3.md#frozen-protocol-for-replication). Replication seeds carry $\lambda_{\rm orig}=5.0757\times 10^{-7}$ from `attempt_004` and set $\lambda_{\rm scaled}=\lambda_{\rm orig}\sigma_u$ per split (giving $\kappa=0.297$ on seed 1 and $\kappa=0.299$ on seed 2).
-- **Per-checkpoint diagnostics:** `scripts/train_recovery.py` now saves `{checkpoint}_eval_fields.pt` (`mean_v`, `mean_sq`, `t_h_per`, `t_hc_per`), `T_total_over_T_star`, `xi_ref`, and `lambda_tilde` for every scored checkpoint.
+- **Frozen replication (seeds 1 and 2):** Complete (validation only). Both seeds trained under `frozen_replication` (`scientific_run: true`), scored across all 72 checkpoints (`200` validation families, `8` completions, `64` draws/input), and aggregated in [`runs/evaluation/between_seeds/attempt_001/between_seeds.csv`](runs/evaluation/between_seeds/attempt_001/between_seeds.csv). All held-out test splits (`data/setting2_seed0.pt`, `seed1`, `seed2`) remain untouched.
+- **Per-checkpoint diagnostics:** `scripts/train_recovery.py` saves `{checkpoint}_eval_fields.pt` (`mean_v`, `mean_sq`, `t_h_per`, `t_hc_per`), `T_total_over_T_star`, `xi_ref`, and `lambda_tilde` for every scored checkpoint.
 
 ## 3. Seed-0 development evidence (`attempt_004`–`attempt_006`)
 
@@ -58,14 +59,36 @@ Selected-checkpoint point estimates on the 200 validation inputs (64 draws/input
 | Unbiased mean | 0.9975 | 1.0005 | 1.0278 | 1.0302 |
 | Observed sample | 0.9975 | 1.0006 | 1.0199 | 1.0184 |
 
-The following observations use training-time point estimates. The [paired validation report](runs/evaluation/seed0/attempt_002/report/summary.md) adds intervals from a separate CUDA evaluation. Cross-seed replication remains pending.
+The following observations use training-time point estimates. The [paired validation report](runs/evaluation/seed0/attempt_002/report/summary.md) adds intervals from a separate CUDA evaluation. Frozen cross-seed replication results (seeds 1–2) are recorded in Section 4 below.
 
 - **Ordering:** Every architecture and label policy followed $T_{\rm sample} < T_{\rm mean,4} < T_{\rm mean,16} < T_{\rm unbiased}$ (contraction of ~34–35%, ~12%, and ~3.3–3.5% for full sample, mean-4, and mean-16; unbiased and observed-only controls within 0.4% of baseline).
 - **Frequency dependence (linear exact gains):** All 336/336 independent hidden modes contracted under each biased arm for both policies. For fixed-label full-sample physics, shell-9 modal variance dropped to $0.7980$ of truth and shell-15 dropped to $0.5579$, matching the $|\xi_k|^4$ residual weighting. Exact learned mean relative $L^2$ error was $0.0152\%$ (no physics) vs. $0.0114\%$ (full sample); most of the 64-draw sampled-mean difference ($6.73\%$ vs. $5.76\%$) came from lower Monte Carlo spread.
 - **Selected vs. final FNO checkpoints (memorization vs. suppression):** All six fixed-label FNO arms selected step 250 or 375 (epochs 2–3) and collapsed by epoch 40 ($T_{\mathcal H}/T_* \in [0.0017, 0.0025]$, training-label projections $0.984\text{–}0.993$, validation projections $\approx 0$). Refreshed-label FNO arms retained variance through epoch 40 ($T_{\mathcal H}/T_* \in [0.6502, 0.9975]$).
 - **Control mean & spurious-variance effects (refreshed FNO diagnostic):** A targeted 16-draw paired validation check on the selected refreshed FNO weights found that both `observed_sample` and `unbiased_mean` reduced the debiased observed-mode mean residual relative to `none` ($5.867\times 10^{-5}\to 2.920\times 10^{-5}$ and $3.453\times 10^{-5}$, 95% paired bootstrap CIs excluding zero), and `observed_sample` reduced spurious variance $T_{\mathcal H^c}/T_*$ from $0.03136$ to $0.01724$ (roughly half on observed modes and half outside $\mathcal O\cup\mathcal H$).
 
-## 4. Remaining work
+## 4. Frozen replication evidence (seeds 1 and 2, validation only)
+
+Both replication seeds ran under the frozen protocol (`scientific_run: true`, `24` fits and `72` checkpoints each, exact first-epoch pairing, independent `SeedSequence` refresh streams, zero missing or non-finite artifacts):
+
+- **Seed 1:** [`runs/section_5_2/seed1/attempt_001`](runs/section_5_2/seed1/attempt_001) ($\sigma_u = 0.069430$, $\lambda_{\rm scaled} = 3.5241\times 10^{-8}$, $\kappa = 0.2972$); paired validation report in [`runs/evaluation/seed1/attempt_001/report/summary.md`](runs/evaluation/seed1/attempt_001/report/summary.md).
+- **Seed 2:** [`runs/section_5_2/seed2/attempt_001`](runs/section_5_2/seed2/attempt_001) ($\sigma_u = 0.068964$, $\lambda_{\rm scaled} = 3.5004\times 10^{-8}$, $\kappa = 0.2992$); paired validation report in [`runs/evaluation/seed2/attempt_001/report/summary.md`](runs/evaluation/seed2/attempt_001/report/summary.md).
+- **Between-seed aggregation:** [`runs/evaluation/between_seeds/attempt_001/between_seeds.csv`](runs/evaluation/between_seeds/attempt_001/between_seeds.csv) (`4,968` finite rows across seeds 1 and 2; seed 0 development excluded).
+
+#### Cross-seed relative hidden variance change (`relative_t_h` vs. `none`, mean ± sample SD across seeds 1–2)
+
+| Group | Checkpoint | `full_sample` | `mean_4` | `mean_16` | `unbiased_mean` | `observed_sample` |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| `linear/fixed` (primary) | `best` | -33.968% ± 0.071% | -11.976% ± 0.040% | -3.369% ± 0.011% | -0.003% ± 0.001% | +0.000% ± 0.000% |
+| `linear/fresh` (exploratory) | `best` | -34.046% ± 0.106% | -11.967% ± 0.004% | -3.365% ± 0.003% | +0.001% ± 0.001% | -0.000% ± 0.000% |
+| `fno/fixed` (primary\*) | `best` | -34.195% ± 0.048% | -11.943% ± 0.049% | -3.359% ± 0.027% | -0.004% ± 0.006% | +0.088% ± 0.104% |
+| `fno/fixed` (common pass) | `step_000250` | -34.149% ± 0.018% | -11.834% ± 0.203% | -3.366% ± 0.017% | -0.039% ± 0.043% | +0.006% ± 0.011% |
+| `fno/fresh` (exploratory) | `best` | -34.648% ± 0.061% | -12.087% ± 0.034% | -3.341% ± 0.014% | -0.004% ± 0.015% | +0.423% ± 0.309% |
+
+- **\*Recovery gates and `fno/fixed` selection:** `linear/fixed`, `linear/fresh`, and `fno/fresh` passed all selected-checkpoint recovery gates on both seeds (`0/336` failed modes). For `fno/fixed`, all 6 arms selected `step_000250` on seed 1 (passed `0/336`; `step_000375` missed `1/336`) and `step_000375` on seed 2 (aggregate passed with $T_{\mathcal H}/T_*=0.992$, per-mode variance missed `1/336` modes at $k_x=4,k_y=10$, $|\log V|=0.4028>0.40$). At the pre-registered common checkpoint `step_000250`, `fno/fixed` passed all gates on both seeds (`0/336` failed modes). By `last` (epoch 40), `fno/fixed` collapsed via memorization on both seeds ($T_{\mathcal H}/T_*\in[0.0015,0.0023]$), whereas `fno/fresh` retained near-target variance.
+- **Ordering, Corollary 2B.1, and spectral selectivity:** Across both seeds and all 12 checkpoint groups (`best`, `step_000250`, `step_000375`, `last`), every adjacent $T_{\rm total}/T_*$ 95% paired CI is strictly negative (`full_sample < mean_4 < mean_16 < unbiased_mean`), every biased arm strictly satisfies $T_{\rm total}/T_* < 1.0$, and `336/336` independent hidden modes contract below baseline at all selected and common-step checkpoints (`full_sample` shell 9 `~0.77–0.80` vs. shell 15 `~0.54–0.58`).
+- **Control equivalence and FNO side benefits:** Every passing baseline (`linear/fixed`, `linear/fresh`, `fno/fresh` on both seeds; `fno/fixed/best` on seed 1) passed strict equivalence for both `unbiased_mean` and `observed_sample` at $\pm 2\%$ as well as $\pm 1\%$ and $\pm 5\%$. On seed 2, `fno/fixed` control verdicts and summary adjacent-ordering directions are properly gated as `inconclusive` due to the 1-mode baseline gate miss at step 375. On FNO, `observed_sample` reduced spurious variance $T_{\mathcal H^c}/T_*$ by 38.5–50.1% and observed-mode mean residuals by 33–48% while keeping hidden variance equivalent to baseline.
+
+## 5. Remaining work
 
 ### Part I (Class project — [`PINO-Class-Project v3.md`](PINO-Class-Project%20v3.md))
 
@@ -85,17 +108,17 @@ scripts/colab_train.sh --evaluate --run runs/section_5_2/seed0/attempt_006
 
 **Seed 0 development evaluation complete.** The [Colab T4 evaluation](runs/evaluation/seed0/attempt_002/report/summary.md) scored all 48 selected and final checkpoints on 200 validation families with eight completions and 64 draws per input. All 12 selected-checkpoint adjacent comparisons supported the predicted total-variance ordering. Both controls met the ±2% hidden-variance criterion in all four selected model and label combinations. The final fixed-label FNO baseline failed recovery, so its [control decisions](runs/evaluation/seed0/attempt_002/report/controls.csv) are inconclusive. The 10,000 paired bootstrap resamples measure variation across validation families conditional on the fitted weights. The [partial CPU evaluation](runs/evaluation/seed0/attempt_001/partial_fixed_fno_best/summary.md) remains separate.
 
-**Replication and reporting remain pending.** Run seeds 1 and 2 under the frozen protocol, and seed 3 if compute permits. Keep all results, including failed baselines. For example, with first attempts and evaluation directories numbered 001, use the following commands from the repo root.
+**Seeds 1–2 replication complete; optional seed 3 and held-out test pass remain.** Seeds 1 and 2 are trained, evaluated, and compared in [`runs/evaluation/between_seeds/attempt_001`](runs/evaluation/between_seeds/attempt_001). Remaining Part I options:
+
+- **Optional seed 3** (if compute permits), keeping all results including failed baselines:
 
 ```bash
-scripts/colab_train.sh --recovery --seed 1 --all-arms
-scripts/colab_train.sh --recovery --seed 2 --all-arms
-scripts/colab_train.sh --evaluate --run runs/section_5_2/seed1/attempt_001
-scripts/colab_train.sh --evaluate --run runs/section_5_2/seed2/attempt_001
-uv run python scripts/evaluate_recovery.py --compare runs/evaluation/seed1/attempt_001/report runs/evaluation/seed2/attempt_001/report
+scripts/colab_train.sh --recovery --seed 3 --all-arms
+scripts/colab_train.sh --evaluate --run runs/section_5_2/seed3/attempt_001
+uv run python scripts/evaluate_recovery.py --compare runs/evaluation/seed1/attempt_001/report runs/evaluation/seed2/attempt_001/report runs/evaluation/seed3/attempt_001/report
 ```
 
-The comparison writes individual estimates and descriptive sample standard deviations to `runs/evaluation/between_seeds/`. A paired interval over inputs does not estimate variation across training seeds. Reserve the final held-out test evaluation for a single pass after the analysis and claims are frozen. This validation command has no test option.
+- **Final held-out test evaluation:** Freeze the analysis and claims first, then run a single held-out test pass. All test splits remain untouched; the validation evaluator has no test option. The between-seed comparison writes individual estimates and descriptive sample standard deviations to `runs/evaluation/between_seeds/` (a paired interval over inputs does not estimate variation across training seeds).
 
 ### Part II (Post-course extension — [`PINO-Research-Extension v3.md`](PINO-Research-Extension%20v3.md))
 
