@@ -11,13 +11,9 @@ htmlcov/
 dist/
 build/
 
-# Generated splits. Rebuild; do not hand-edit.
+# Generated splits and training artifacts (rebuild with scripts/train_baselines.py)
 data/*.pt
-
-# Training weights and smoke runs stay local.
-# JSON logs, evaluation reports, plots, and cached scores under runs/ are tracked.
-runs/**/*.pt
-runs/section_5_2_smoke/
+runs/
 
 # Local agent communication (see AGENTS.md)
 agent/events.jsonl

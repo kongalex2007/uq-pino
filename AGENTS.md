@@ -20,7 +20,7 @@ Guidance for agents working in this repo. The science lives in `PINO-Class-Proje
 | `scripts/agent_log.py` | Append and read the sequential agent event log |
 | `tests/` | Pytest. Math checks and a short training path |
 | `data/` | Generated splits (`*.pt`). Rebuild; do not hand-edit |
-| `runs/` | JSON logs, evaluation reports, plots, and cached scores. Checkpoints (`*.pt`) and `runs/section_5_2_smoke/` stay local |
+| `runs/` | Checkpoints and JSON logs. Local artifacts |
 | `agent/` | Agent communication. Primary notes are `agent/<task_id>.md`. `events.jsonl` is the append-only status log. Both are local |
 | `oldmd/` | Archived prior plan versions and Phase-1 audit snapshots |
 
