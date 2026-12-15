@@ -118,7 +118,15 @@ scripts/colab_train.sh --evaluate --run runs/section_5_2/seed3/attempt_001
 uv run python scripts/evaluate_recovery.py --compare runs/evaluation/seed1/attempt_001/report runs/evaluation/seed2/attempt_001/report runs/evaluation/seed3/attempt_001/report
 ```
 
-- **Final held-out test evaluation:** Freeze the analysis and claims first, then run a single held-out test pass. All test splits remain untouched; the validation evaluator has no test option. The between-seed comparison writes individual estimates and descriptive sample standard deviations to `runs/evaluation/between_seeds/` (a paired interval over inputs does not estimate variation across training seeds).
+- **Final held-out test evaluation:** Freeze the analysis and claims first, then run a single held-out test pass on seeds 1 and 2 using `--split test` (restricted to `frozen_replication` runs with `seed != 0`; outputs go to `runs/test_evaluation/` so validation results stay untouched):
+
+```bash
+scripts/vast-train.sh --evaluate --run runs/section_5_2/seed1/attempt_001 --split test
+scripts/vast-train.sh --evaluate --run runs/section_5_2/seed2/attempt_001 --split test
+uv run python scripts/evaluate_recovery.py --compare runs/test_evaluation/seed1/attempt_001/report runs/test_evaluation/seed2/attempt_001/report
+```
+
+All held-out test splits remain untouched until these commands are run. The between-seed comparison writes individual estimates and descriptive sample standard deviations to `runs/evaluation/between_seeds/` (validation) or `runs/test_evaluation/between_seeds/` (test); a paired interval over inputs does not estimate variation across training seeds.
 
 ### Part II (Post-course extension — [`PINO-Research-Extension v3.md`](PINO-Research-Extension%20v3.md))
 

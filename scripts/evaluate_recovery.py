@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Re-score all six paired arms on validation inputs and report paired intervals."""
+"""Re-score all six paired arms on validation (default) or held-out test inputs and report paired intervals."""
 
 import argparse
 import csv
@@ -20,13 +20,19 @@ from uq_pino.poisson import PoissonSetting2
 from uq_pino.train import PHYSICS_ARMS
 
 DEFAULT_RUN = Path("runs/section_5_2/seed0/attempt_006")
+VALID_SPLITS = ("val", "test")
+SPLIT_INPUTS = {"val": 200, "test": 400}
 
 
-def collect(run, out, device, data_path=None, batch_size=4, *, resume=False):
+def collect(run, out, device, data_path=None, batch_size=4, *, split="val", resume=False):
+    if split not in VALID_SPLITS:
+        raise ValueError(f"Unsupported split: {split!r}")
     args = json.loads((run / "arguments.json").read_text())
     if tuple(args["arms"]) != PHYSICS_ARMS:
         raise ValueError("Paired evaluation requires an --all-arms run.")
     seed = args["seed"]
+    if split == "test" and not args["smoke"] and (seed == 0 or args.get("protocol") != "frozen_replication"):
+        raise ValueError("Held-out test evaluation requires a frozen replication run (seed != 0).")
     data_path = data_path or Path(args.get("data_dir", "data")) / f"setting2_seed{seed}.pt"
     setting = PoissonSetting2()
     if args["smoke"]:
@@ -37,14 +43,15 @@ def collect(run, out, device, data_path=None, batch_size=4, *, resume=False):
         data = load_splits(data_path)
     if data["seed"] != seed or data["sigma_u"] != args["sigma_u"]:
         raise ValueError("Split seed or scale does not match the run.")
-    val = data["val"]
+    split_data = data[split]
     sigma = data["sigma_u"]
     if (not np.isclose(setting.T_star_unscaled / sigma**2, args["T_star_scaled"], rtol=1e-9)
             or data["hidden_energy_fraction"] != setting.hidden_energy_fraction
             or (data["n"], data["obs_max_k"], data["hid_max_k"]) != (32, 8, 15)):
         raise ValueError("The reference problem or spectral normalization differs from the run.")
     if not args["smoke"] and (not splits_match(data, 1000, 200, 400, 8, seed)
-                              or val["u"].shape != (200, 8, 32, 32) or args["eval_draws"] != 64):
+                              or split_data["u"].shape != (SPLIT_INPUTS[split], 8, 32, 32)
+                              or args["eval_draws"] != 64):
         raise ValueError("Expected the v3 split sizes, eight completions and 64 evaluation draws.")
     steps = [f"step_{step:06d}" for step in args.get("fno_save_steps", [])]
     checkpoints = {"linear": ["best", "last"], "fno": ["best", *steps, "last"]}
@@ -70,10 +77,10 @@ def collect(run, out, device, data_path=None, batch_size=4, *, resume=False):
                         raise ValueError(f"Unexpected physics weight in {path.parent}")
                     jobs.append((key, path))
     meta = {
-        "run": str(run), "split": "val", "data_path": str(data_path), "seed": seed,
+        "run": str(run), "split": split, "data_path": str(data_path), "seed": seed,
         "protocol": args.get("protocol", "development"), "device": device,
         "draws": args["eval_draws"], "eval_seed": args["eval_seed"], "batch_size": batch_size,
-        "n_inputs": len(val["f_obs"]), "completions": val["u"].shape[1],
+        "n_inputs": len(split_data["f_obs"]), "completions": split_data["u"].shape[1],
         "sigma_u": sigma, "checkpoints": checkpoints,
     }
     out.mkdir(parents=True, exist_ok=True)
@@ -89,7 +96,7 @@ def collect(run, out, device, data_path=None, batch_size=4, *, resume=False):
         if resume and file.exists():
             continue
         print(f"[{i}/{len(jobs)}] {key}", flush=True)
-        arrays = evaluate_checkpoint(path, val, setting, sigma, device, meta["eval_seed"],
+        arrays = evaluate_checkpoint(path, split_data, setting, sigma, device, meta["eval_seed"],
                                      meta["draws"], batch_size)
         file.parent.mkdir(parents=True, exist_ok=True)
         pending = file.with_suffix(".partial.npz")
@@ -110,8 +117,8 @@ def report(fields, out, repeats=BOOTSTRAPS):
     from uq_pino.figures import plot_recovery
 
     meta = json.loads((fields / "manifest.json").read_text())
-    if meta["split"] != "val":
-        raise ValueError("Only validation fields are accepted.")
+    if meta["split"] not in VALID_SPLITS:
+        raise ValueError(f"Unsupported split in manifest: {meta['split']!r}")
     run = Path(meta["run"])
     setting = PoissonSetting2()
     rng_seed = BOOTSTRAP_SEED + meta["seed"]
@@ -171,13 +178,25 @@ def write_summary(out, meta, estimates, contrasts, controls):
     total = selected(r for r in estimates if r["metric"] == "t_total")
     changes = selected(r for r in contrasts if r["metric"] == "relative_t_h" and r["reference"] == "none")
     decisions = selected(r for r in controls if r["primary_margin"])
+    is_test = meta["split"] == "test"
+    title = f"# Held-out test results for seed {meta['seed']}" if is_test else f"# Validation results for seed {meta['seed']}"
+    scope_note = (
+        f"The ±{PRIMARY_MARGIN:.0%} classification is confirmatory on held-out test for passing primary "
+        "fixed-label baselines. Refreshed labels and common-step/final checkpoints are exploratory diagnostics. "
+        if is_test else
+        f"The ±{PRIMARY_MARGIN:.0%} classification is diagnostic on validation. Refreshed labels are exploratory. "
+    )
+    footer_note = (
+        "Intervals condition on the fitted weights and held-out test inputs. "
+        if is_test else
+        "Intervals condition on the fitted weights and validation inputs used for selection. "
+    )
     lines = [
-        f"# Validation results for seed {meta['seed']}", "",
+        title, "",
         f"Source run `{meta['run']}` ({meta['protocol']}). Selected checkpoints, "
         f"{meta['n_inputs']} inputs, {meta['completions']} completions and {meta['draws']} draws per input.",
         "", "Changes use the matched data-only baseline. Intervals use "
-        f"{meta['bootstrap_repeats']:,} paired family resamples. The ±{PRIMARY_MARGIN:.0%} "
-        "classification is diagnostic on validation. Refreshed labels are exploratory. "
+        f"{meta['bootstrap_repeats']:,} paired family resamples. {scope_note}"
         "A failed baseline gate precludes an equivalence claim.",
         "", "| Model | Labels | Arm | Hidden / truth | Hidden change [95% interval] | Total / truth [95% interval] | Control decision |",
         "|---|---|---|---:|---:|---:|---|",
@@ -213,7 +232,7 @@ def write_summary(out, meta, estimates, contrasts, controls):
     lines.extend(["", "The CSV tables include selected and final weights. " +
                   ("Common FNO checkpoints include " + ", ".join(steps) + "." if steps else
                    "The source run did not save common-step FNO checkpoints."),
-                  "", "Intervals condition on the fitted weights and validation inputs used for selection. "
+                  "", footer_note +
                   "They do not measure variability between training seeds.", ""])
     (out / "summary.md").write_text("\n".join(lines))
 
@@ -221,11 +240,16 @@ def write_summary(out, meta, estimates, contrasts, controls):
 def compare_seeds(reports, out):
     """Descriptive sample SD across independent replications, never across bootstrap draws."""
     seeds = {}
+    split = None
     for path in reports:
         meta = json.loads((path / "analysis.json").read_text())
         seed = meta["seed"]
-        if seed == 0 or meta["protocol"] != "frozen_replication" or meta["split"] != "val":
-            raise ValueError("Only frozen replication validation reports may be combined.")
+        if seed == 0 or meta["protocol"] != "frozen_replication" or meta["split"] not in VALID_SPLITS:
+            raise ValueError("Only frozen replication validation or test reports may be combined.")
+        if split is None:
+            split = meta["split"]
+        elif meta["split"] != split:
+            raise ValueError("Cannot mix validation and test reports in between-seed comparison.")
         if seed in seeds:
             raise ValueError(f"Duplicate training seed {seed}")
         seeds[seed] = path
@@ -254,9 +278,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     source = parser.add_mutually_exclusive_group()
     source.add_argument("--run", type=Path, default=DEFAULT_RUN, help="Complete --all-arms attempt.")
-    source.add_argument("--fields", type=Path, help="Regenerate reports from an existing validation manifest directory.")
+    source.add_argument("--fields", type=Path, help="Regenerate reports from an existing evaluation manifest directory.")
     source.add_argument("--resume", type=Path, help="Complete an interrupted evaluation with its saved settings.")
     source.add_argument("--compare", type=Path, nargs="+", help="Compare completed replication report directories.")
+    parser.add_argument("--split", choices=VALID_SPLITS, default="val",
+                        help="Dataset split to evaluate (default: val; use test only for the single frozen-protocol held-out pass).")
     parser.add_argument("--data-path", type=Path, help="Use a relocated split file.")
     parser.add_argument("--out-dir", type=Path, help="Parent for a new evaluation attempt.")
     parser.add_argument("--device", choices=["cpu", "cuda"], default="cuda" if torch.cuda.is_available() else "cpu")
@@ -265,26 +291,30 @@ def main():
     if args.batch_size < 1:
         parser.error("batch size must be positive")
     if args.compare:
-        out = reserve_attempt(args.out_dir or Path("runs/evaluation/between_seeds"))
+        first_split = json.loads((args.compare[0] / "analysis.json").read_text()).get("split", "val")
+        default_parent = Path("runs/test_evaluation/between_seeds") if first_split == "test" else Path("runs/evaluation/between_seeds")
+        out = reserve_attempt(args.out_dir or default_parent)
         compare_seeds(args.compare, out)
         print(f"Between-seed comparison saved in {out}")
         return
     if args.resume:
         fields = args.resume
         meta = json.loads((fields / "manifest.json").read_text())
-        if meta["split"] != "val" or (fields / "report").exists():
-            parser.error("Resume only incomplete validation collections. Use --fields to rebuild a report.")
+        if meta.get("split") not in VALID_SPLITS or (fields / "report").exists():
+            parser.error("Resume only incomplete validation or test collections. Use --fields to rebuild a report.")
         collect(Path(meta["run"]), fields, meta["device"], Path(meta["data_path"]),
-                meta["batch_size"], resume=True)
+                meta["batch_size"], split=meta["split"], resume=True)
         out = fields / "report"
     elif args.fields:
         fields = args.fields
         out = reserve_attempt(args.out_dir or fields / "reports")
     else:
         seed = json.loads((args.run / "arguments.json").read_text())["seed"]
-        fields = reserve_attempt(args.out_dir or Path("runs/evaluation") / f"seed{seed}")
-        print(f"Saving validation fields in {fields}", flush=True)
-        collect(args.run, fields, args.device, args.data_path, args.batch_size)
+        base = Path("runs/test_evaluation") if args.split == "test" else Path("runs/evaluation")
+        fields = reserve_attempt(args.out_dir or base / f"seed{seed}")
+        label = "held-out test" if args.split == "test" else "validation"
+        print(f"Saving {label} fields in {fields}", flush=True)
+        collect(args.run, fields, args.device, args.data_path, args.batch_size, split=args.split)
         out = fields / "report"
     report(fields, out)
     print(f"Report saved in {out}")

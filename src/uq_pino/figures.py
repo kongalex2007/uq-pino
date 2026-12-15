@@ -109,7 +109,8 @@ def spectrum_figure(out, caption, modes):
 
 
 def plot_recovery(out, meta, estimates, modes):
-    caption = f"Seed {meta['seed']} / validation"
+    split_label = "held-out test" if meta.get("split") == "test" else "validation"
+    caption = f"Seed {meta['seed']} / {split_label}"
     scalar_figure(out)
     variance_figure(out, caption, estimates)
     spectrum_figure(out, caption, modes)
