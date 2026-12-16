@@ -59,8 +59,8 @@ scripts/colab_train.sh --recovery --seed 1 --all-arms
 scripts/colab_train.sh --evaluate --run runs/section_5_2/seed1/attempt_001
 COLAB_GPU=A100 scripts/colab_train.sh --recovery --all-arms
 scripts/vast-train.sh --part2-pilot
-scripts/vast-train.sh --part2-train --experiment poisson_mismatch --seed 1
-scripts/vast-train.sh --part2-evaluate --run runs/part2/poisson/poisson_mismatch/seed1/attempt_001
+scripts/vast-train.sh --part2-train --experiment poisson_mismatch --seed 0
+scripts/vast-train.sh --part2-evaluate --run runs/part2/poisson/poisson_mismatch/seed0/attempt_001
 ```
 
 Full scoring with `scripts/evaluate_recovery.py` (`--run`, and `--resume` while checkpoints remain) or `scripts/evaluate_part2.py` (`--run`) is a GPU job (`--evaluate` or `--part2-evaluate`, where `--device` defaults to `cuda` on GPU). `--fields`, `--plot-only`, and `--compare` read cached results and may run locally.
@@ -76,6 +76,7 @@ Full scoring with `scripts/evaluate_recovery.py` (`--run`, and `--resume` while 
 - Keep Fourier conventions in code: `rfft2` conjugate symmetry on `k_y = 0`, Hermitian weights (interior columns 2, DC and Nyquist 1), and `H+` of 336 hidden representatives. `tests/test_math_checks.py` and `scripts/check_math.py` are the check for these.
 - Both models (linear Fourier operator, then latent FNO) and the six physics arms stay matched on the combined energy score. Do not drop an arm or model to make a run pass.
 - Training writes a new `runs/.../attempt_NNN/` directory. Do not overwrite an existing attempt.
+- Part II protocol & invariants: seed 0 is development only (1-seed $\tilde\lambda$ sweep on validation, test split untouched); replicate frozen $\tilde\lambda^*$ on seeds 1–3 via `--multi-seed-from` and run `--split test` once on replication seeds. On Darcy, keep the full PDE forcing `forcing` ($f_{31}$, used in solves, residuals, and LLLA) separate from the grid-invariant conditioning channel `cond_forcing` ($f_{15}$, used in network inputs across $32^2\text{–}256^2$). PNO validation selection (`evaluate_pno_validation`) uses MC-debiased relative $L^2$ mean error with default `n_val_draws=64`.
 - Prefer a focused change in the module that already owns the behavior. `train.py` owns the fit; `gates.py` owns recovery gates; `pilot.py` owns the shared lambda; `poisson.py` owns Setting 2.
 
 ## Handoff schema

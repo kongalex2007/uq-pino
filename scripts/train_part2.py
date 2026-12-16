@@ -6,6 +6,7 @@ Supported `--experiment` presets:
   - poisson_unlabeled:   Unlabeled Regime A Poisson (32^2, raw L^2 vs H^{-2})
   - poisson_regime_b:    Regime B Poisson (32^2 labeled + 128^2 fine unlabeled forcing, raw vs H^{-2})
   - darcy_core:          Periodic Darcy Regime A (32^2, raw L^2 vs H^{-2}; PNO or --model-family deep_ensemble)
+  - darcy_unlabeled:     Unlabeled Regime A Periodic Darcy (32^2, raw L^2 vs H^{-2})
   - darcy_regime_b:      Periodic Darcy Regime B (32^2 labeled + 128^2 unlabeled, raw vs H^{-2})
   - ablation_dropout:    dropout2d vs pointwise dropout (dropout_p=0.1)
   - ablation_latent:     band_limited vs full_grid_smooth latent fields
@@ -57,7 +58,7 @@ from uq_pino.part2_train import (
     resolve_device,
     resolve_dtype,
     select_best_lambda_from_runs,
-    select_best_lambda_from_sweep,
+    select_best_lambda_from_sweeps,
     train_part2_deep_ensemble,
     train_part2_pno,
 )
@@ -67,6 +68,7 @@ EXPERIMENTS = (
     "poisson_unlabeled",
     "poisson_regime_b",
     "darcy_core",
+    "darcy_unlabeled",
     "darcy_regime_b",
     "ablation_dropout",
     "ablation_latent",
@@ -129,6 +131,17 @@ def get_experiment_preset(experiment: str, pde_override: str | None) -> Experime
             regime="A",
             phys_grid_n=32,
             use_unlabeled_physics=False,
+            preconditioners=("raw", "h_minus_2"),
+            residual_modes=("darcy_dealiased",),
+            pno_arms=("none", "sample", "finite_mean", "unbiased_mean"),
+            de_arms=("none", "deterministic"),
+        )
+    if experiment == "darcy_unlabeled":
+        return ExperimentPreset(
+            pde="darcy",
+            regime="A",
+            phys_grid_n=32,
+            use_unlabeled_physics=True,
             preconditioners=("raw", "h_minus_2"),
             residual_modes=("darcy_dealiased",),
             pno_arms=("none", "sample", "finite_mean", "unbiased_mean"),
@@ -256,12 +269,13 @@ def _get_unlabeled_phys_x(
             )
         return build_cond_inputs(unlab, "poisson", phys_grid_n, device, dtype)
 
-    # Darcy: unlabeled has both 32 and 128 sharing identical realizations
+    # Darcy: unlabeled has both 32 and 128 sharing identical realizations.
+    # Use grid-invariant band-limited cond_forcing (f_15) as the network conditioning channel.
     unlab = ds.get("unlabeled", {})
     if not unlab or phys_grid_n not in unlab:
         raise ValueError(f"Darcy dataset is missing unlabeled[{phys_grid_n}] for unlabeled physics.")
     return build_cond_inputs(
-        unlab, "darcy", phys_grid_n, device, dtype, forcing=ds["forcing"]
+        unlab, "darcy", phys_grid_n, device, dtype, forcing=ds.get("cond_forcing", ds["forcing"])
     )
 
 
@@ -375,8 +389,14 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--output-root", type=Path, default=Path("runs/part2"))
     parser.add_argument("--dataset", type=Path, default=None,
                         help="Path to cached .pt dataset (loads if exists, builds & saves otherwise).")
-    parser.add_argument("--multi-seed-from", type=Path, default=None,
-                        help="1-seed sweep attempt directory from which to load validation-selected lambda_tilde*.")
+    parser.add_argument(
+        "--multi-seed-from",
+        type=Path,
+        nargs="+",
+        default=None,
+        help="One or more 1-seed sweep attempt directories (e.g. base sweep + optional §4.3 extension) "
+             "from which to load validation-selected lambda_tilde*.",
+    )
 
     # Experiment overrides
     parser.add_argument("--arms", nargs="+", default=None,
@@ -446,15 +466,18 @@ def main() -> int:
         else ((2 if regime == "B" else 8) if args.smoke else (8 if regime == "B" else 16))
     )
     n_train_draws = args.n_train_draws if args.n_train_draws is not None else (4 if args.smoke else 16)
-    n_val_draws = args.n_val_draws if args.n_val_draws is not None else (4 if args.smoke else 16)
+    n_val_draws = args.n_val_draws if args.n_val_draws is not None else (4 if args.smoke else 64)
     n_ensemble_members = (
         args.n_ensemble_members if args.n_ensemble_members is not None else (2 if args.smoke else 5)
     )
 
     selected_by_group: dict[str, dict[str, Any]] | None = None
     if args.multi_seed_from is not None:
-        selected_by_group = select_best_lambda_from_sweep(args.multi_seed_from)
-        print(f"Loaded validation-selected lambda_tilde* from {args.multi_seed_from}")
+        selected_by_group = select_best_lambda_from_sweeps(args.multi_seed_from)
+        print(
+            "Loaded validation-selected lambda_tilde* from "
+            + ", ".join(str(p) for p in args.multi_seed_from)
+        )
 
     default_arms = preset.pno_arms if args.model_family == "pno" else preset.de_arms
     default_preconditioners = preset.preconditioners
@@ -547,7 +570,7 @@ def main() -> int:
         32,
         device="cpu",
         dtype=dt,
-        forcing=primary_ds.get("forcing"),
+        forcing=primary_ds.get("cond_forcing", primary_ds.get("forcing")),
     )
     channel_rms_primary = compute_channel_rms(train_x_primary)
 
@@ -614,7 +637,9 @@ def main() -> int:
         "preconditioners": list(preconditioners),
         "residual_modes": list(residual_modes),
         "lambda_tildes": [float(v) for v in lambda_tildes],
-        "multi_seed_from": str(args.multi_seed_from) if args.multi_seed_from is not None else None,
+        "multi_seed_from": (
+            [str(p) for p in args.multi_seed_from] if args.multi_seed_from is not None else None
+        ),
     }
     dump_json(attempt_dir / "arguments.json", arguments_payload)
 
@@ -648,9 +673,10 @@ def main() -> int:
     def _prepare_tensors(ds_mode: str) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, list[float], torch.Tensor | None]:
         if ds_mode not in tensor_cache:
             ds_m = datasets_by_downsample[ds_mode]
-            tx = build_cond_inputs(ds_m["train"], pde, 32, device, dt, forcing=ds_m.get("forcing"))
+            cond_f = ds_m.get("cond_forcing", ds_m.get("forcing"))
+            tx = build_cond_inputs(ds_m["train"], pde, 32, device, dt, forcing=cond_f)
             tu = ds_m["train"][32]["u"].to(device=device, dtype=dt)
-            vx = build_cond_inputs(ds_m["val"], pde, 32, device, dt, forcing=ds_m.get("forcing"))
+            vx = build_cond_inputs(ds_m["val"], pde, 32, device, dt, forcing=cond_f)
             vu = ds_m["val"][32]["u"].to(device=device, dtype=dt)
             crms = compute_channel_rms(tx)
             ux = (
@@ -693,6 +719,9 @@ def main() -> int:
             "latent_mode": spec.latent_mode,
             "downsample_mode": spec.downsample_mode,
         }
+
+        data_phys_f = ds_m["forcing"][32] if pde == "darcy" else None
+        unlab_phys_f = (ds_m["forcing"][phys_grid_n] if (pde == "darcy" and use_unlabeled) else None)
 
         if args.model_family == "pno":
             arch_key = (spec.dropout_mode, spec.dropout_p, spec.latent_mode, spec.downsample_mode)
@@ -739,6 +768,8 @@ def main() -> int:
                 run_id=run_id,
                 checkpoint_dir=ckpt_dir,
                 unlabeled_phys_x=ux,
+                data_phys_forcing=data_phys_f,
+                unlabeled_phys_forcing=unlab_phys_f,
                 extra_meta=extra_meta,
             )
         else:
@@ -768,6 +799,8 @@ def main() -> int:
                 checkpoint_dir=ckpt_dir,
                 device=device,
                 unlabeled_phys_x=ux,
+                data_phys_forcing=data_phys_f,
+                unlabeled_phys_forcing=unlab_phys_f,
                 extra_meta=extra_meta,
             )
 

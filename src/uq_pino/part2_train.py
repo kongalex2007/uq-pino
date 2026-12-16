@@ -19,6 +19,7 @@ import math
 import re
 import sys
 import time
+from collections.abc import Sequence
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
@@ -191,7 +192,7 @@ class Part2TrainConfig:
     batch_size: int = 16
     phys_batch_size: int = 16
     n_train_draws: int = 16
-    n_val_draws: int = 16
+    n_val_draws: int = 64
     chunk_draws: int | None = None
     chunk_pairs: int | None = None
     n_ensemble_members: int = 5
@@ -386,8 +387,15 @@ def compute_residual_hat(
     pde: str,
     residual_mode: str,
     grid: FourierGrid,
+    *,
+    phys_forcing: torch.Tensor | None = None,
 ) -> torch.Tensor:
-    """Compute complex rfft2 PDE residual spectrum for Poisson (3-way) or Darcy (3/2-rule dealiased)."""
+    """Compute complex rfft2 PDE residual spectrum for Poisson (3-way) or Darcy (3/2-rule dealiased).
+
+    For Darcy, `phys_forcing` (full `f_31` PDE forcing at `grid.n`) is required explicitly so that
+    PDE residuals can never silently fall back to the band-limited conditioning channel
+    `cond_inputs[:, 1]` (`f_15`).
+    """
     if pde == "poisson":
         f = cond_inputs[:, 0]
         return poisson_residual_hat_by_mode(u, f, grid, residual_mode=residual_mode)
@@ -396,8 +404,21 @@ def compute_residual_hat(
             raise ValueError(
                 f"Expected residual_mode='darcy_dealiased' for Darcy, got {residual_mode!r}."
             )
+        if phys_forcing is None:
+            raise ValueError(
+                "Darcy compute_residual_hat requires explicit `phys_forcing` (full f_31 at grid.n) "
+                "to prevent silent mismatch with band-limited cond_inputs[:, 1]."
+            )
         a = cond_inputs[:, 0]
-        f = cond_inputs[:, 1]
+        f_t = phys_forcing.to(device=a.device, dtype=a.dtype)
+        if f_t.ndim == 2:
+            f = f_t.unsqueeze(0).expand_as(a)
+        elif f_t.ndim == 3 and tuple(f_t.shape) == tuple(a.shape):
+            f = f_t
+        else:
+            raise ValueError(
+                f"Darcy phys_forcing shape {tuple(f_t.shape)} incompatible with a shape {tuple(a.shape)}."
+            )
         return darcy_residual_hat(u, a, f, grid=grid)
     raise ValueError(f"Unknown pde {pde!r}.")
 
@@ -516,11 +537,20 @@ def evaluate_pno_validation(
 ) -> dict[str, float]:
     """Evaluate Part2FNO on validation split with deterministic seed.
 
+    Uses the MC-debiased squared error of the predictive mean
+        ||u_bar - u_true||_{L2}^2 - v_hat / M
+    (clamped safely at 0.0 per input before taking sqrt and dividing by ||u_true||_{L2})
+    for `val_rel_l2_mean_error` so checkpoint and `lambda_tilde*` selection do not bias
+    toward low-spread models. Also reports the raw (uncorrected) relative L^2 mean error
+    and the fraction of inputs whose debiased squared error was nonpositive.
+
     Returns:
-        val_rel_l2_mean_error: mean_i (||u_bar_i - u_true_i||_{L2} / ||u_true_i||_{L2})
-        val_es_l2:             mean unbiased L^2 Hilbert Energy Score
-        val_mean_var:          mean unbiased spatial predictive variance (= summed modal variance)
-        val_mean_modal_var:    mean Hermitian-weighted summed unbiased modal variance
+        val_rel_l2_mean_error:        mean_i (sqrt(max(||u_bar_i - u_true_i||_{L2}^2 - v_hat_i / M, 0)) / ||u_true_i||_{L2})
+        val_rel_l2_raw_mean_error:    mean_i (||u_bar_i - u_true_i||_{L2} / ||u_true_i||_{L2})
+        val_nonpositive_debiased_frac: fraction of validation inputs with ||u_bar - u_true||_{L2}^2 - v_hat / M <= 0
+        val_es_l2:                    mean unbiased L^2 Hilbert Energy Score
+        val_mean_var:                 mean unbiased spatial predictive variance (= summed modal variance)
+        val_mean_modal_var:           mean Hermitian-weighted summed unbiased modal variance
     """
     was_training = model.training
     model.eval()
@@ -528,7 +558,9 @@ def evaluate_pno_validation(
     gen = torch.Generator(device=val_x.device).manual_seed(int(val_seed))
     mc_dropout = (not model.use_latent) and (model.dropout_mode != "none") and (model.dropout_p > 0.0)
 
-    rel_l2_sum = 0.0
+    rel_l2_debiased_sum = 0.0
+    rel_l2_raw_sum = 0.0
+    nonpos_debiased_count = 0
     es_l2_sum = 0.0
     var_spatial_sum = 0.0
     var_modal_sum = 0.0
@@ -538,7 +570,6 @@ def evaluate_pno_validation(
         end = min(start + batch_size, n_val)
         xb = val_x[start:end]
         ub = val_u[start:end]
-        bsz = end - start
 
         if chunk_draws is not None and chunk_draws < n_val_draws:
             draw_chunks: list[torch.Tensor] = []
@@ -551,28 +582,43 @@ def evaluate_pno_validation(
         else:
             U_draws = model.sample(xb, n_val_draws, generator=gen, mc_dropout=mc_dropout)
 
-        u_bar = U_draws.mean(dim=1)
-        rel_l2 = spatial_l2_norm(u_bar - ub) / spatial_l2_norm(ub).clamp_min(1e-30)
-        rel_l2_sum += float(rel_l2.to(torch.float64).sum().item())
+        U_draws64 = U_draws.to(torch.float64)
+        ub64 = ub.to(torch.float64)
+        u_bar64 = U_draws64.mean(dim=1)
+        raw_sq_err = (u_bar64 - ub64).pow(2).mean(dim=(-2, -1))
+        true_norm = ub64.pow(2).mean(dim=(-2, -1)).sqrt().clamp_min(1e-30)
+        rel_l2_raw = raw_sq_err.sqrt() / true_norm
+        rel_l2_raw_sum += float(rel_l2_raw.sum().item())
 
         if n_val_draws >= 2:
             es = hilbert_energy_score_l2(U_draws, ub, chunk_pairs=chunk_pairs)
             es_l2_sum += float(es.to(torch.float64).sum().item())
-            v_sp = U_draws.to(torch.float64).var(dim=1, unbiased=True).mean(dim=(-2, -1))
+            v_sp = U_draws64.var(dim=1, unbiased=True).mean(dim=(-2, -1))
             var_spatial_sum += float(v_sp.sum().item())
 
-            U_hat = rfft2_norm(U_draws.to(torch.float64))
+            debiased_sq_err = raw_sq_err - v_sp / float(n_val_draws)
+            nonpos_debiased_count += int((debiased_sq_err <= 0.0).sum().item())
+            rel_l2_debiased = debiased_sq_err.clamp_min(0.0).sqrt() / true_norm
+            rel_l2_debiased_sum += float(rel_l2_debiased.sum().item())
+
+            U_hat = rfft2_norm(U_draws64)
             U_hat_centered = U_hat - U_hat.mean(dim=1, keepdim=True)
             v_hat_k = (
                 U_hat_centered.real.pow(2) + U_hat_centered.imag.pow(2)
             ).sum(dim=1) / float(n_val_draws - 1)
             var_modal_sum += float((w_herm * v_hat_k).sum(dim=(-2, -1)).sum().item())
+        else:
+            rel_l2_debiased_sum += float(rel_l2_raw.sum().item())
 
     if was_training:
         model.train()
 
     return {
-        "val_rel_l2_mean_error": rel_l2_sum / float(n_val),
+        "val_rel_l2_mean_error": rel_l2_debiased_sum / float(n_val),
+        "val_rel_l2_raw_mean_error": rel_l2_raw_sum / float(n_val),
+        "val_nonpositive_debiased_frac": (
+            float(nonpos_debiased_count) / float(n_val) if n_val_draws >= 2 else 0.0
+        ),
         "val_es_l2": (es_l2_sum / float(n_val)) if n_val_draws >= 2 else float("nan"),
         "val_mean_var": (var_spatial_sum / float(n_val)) if n_val_draws >= 2 else 0.0,
         "val_mean_modal_var": (var_modal_sum / float(n_val)) if n_val_draws >= 2 else 0.0,
@@ -716,6 +762,7 @@ def _pno_physics_step_backward(
     n_draws: int,
     chunk_draws: int | None,
     generator: torch.Generator,
+    phys_forcing: torch.Tensor | None = None,
 ) -> tuple[float, float, bool]:
     """Compute and backpropagate physics loss on `x_phys`, using VRAM-safe chunking if requested.
 
@@ -730,7 +777,9 @@ def _pno_physics_step_backward(
     # Fast single-pass unchunked path
     if len(sizes) == 1:
         U_phys = model.sample(x_phys, n_draws, generator=generator)
-        R_hat = compute_residual_hat(U_phys, x_phys, pde, residual_mode, phys_grid)
+        R_hat = compute_residual_hat(
+            U_phys, x_phys, pde, residual_mode, phys_grid, phys_forcing=phys_forcing
+        )
         res = compute_part2_physics_loss(R_hat, phys_grid, arm=arm, sobolev_s=sobolev_s)
         (lambda_scaled * res.mean).backward()
         return float(res.mean.detach().item()), res.negative_input_fraction, res.is_batch_negative
@@ -740,7 +789,9 @@ def _pno_physics_step_backward(
         total_loss = 0.0
         for c in sizes:
             U_c = model.sample(x_phys, c, generator=generator)
-            R_c = compute_residual_hat(U_c, x_phys, pde, residual_mode, phys_grid)
+            R_c = compute_residual_hat(
+                U_c, x_phys, pde, residual_mode, phys_grid, phys_forcing=phys_forcing
+            )
             res_c = compute_part2_physics_loss(R_c, phys_grid, arm="sample", sobolev_s=sobolev_s)
             weight = float(c) / float(n_draws)
             (lambda_scaled * weight * res_c.mean).backward()
@@ -765,7 +816,9 @@ def _pno_physics_step_backward(
             saved_latents.append(z_c)
             saved_rng_states.append((cpu_state, cuda_state))
             U_c = model.sample(x_phys, c, latent=z_c)
-            R_c = compute_residual_hat(U_c, x_phys, pde, residual_mode, phys_grid)
+            R_c = compute_residual_hat(
+                U_c, x_phys, pde, residual_mode, phys_grid, phys_forcing=phys_forcing
+            )
             R_chunks_detached.append(R_c.detach())
 
     R_all_real = torch.view_as_real(torch.cat(R_chunks_detached, dim=1)).detach().requires_grad_(True)
@@ -783,7 +836,9 @@ def _pno_physics_step_backward(
             if cuda_st is not None:
                 torch.cuda.set_rng_state(cuda_st, device=x_phys.device)
             U_c = model.sample(x_phys, c, latent=z_c)
-            R_c = compute_residual_hat(U_c, x_phys, pde, residual_mode, phys_grid)
+            R_c = compute_residual_hat(
+                U_c, x_phys, pde, residual_mode, phys_grid, phys_forcing=phys_forcing
+            )
             g_c = grad_real_all[:, offset : offset + c]
             (torch.view_as_real(R_c) * g_c).sum().backward()
         offset += c
@@ -807,6 +862,7 @@ def _pno_data_step_backward(
     chunk_draws: int | None,
     chunk_pairs: int | None,
     generator: torch.Generator,
+    data_phys_forcing: torch.Tensor | None = None,
 ) -> tuple[float, float, float, bool]:
     """Compute and backpropagate data Energy Score (+ optional same-input physics).
 
@@ -819,7 +875,9 @@ def _pno_data_step_backward(
         U_data = model.sample(x_data, n_draws, generator=generator)
         es = hilbert_energy_score_l2(U_data, u_data, chunk_pairs=chunk_pairs).mean()
         if include_same_input_physics and arm != "none" and lambda_scaled > 0.0:
-            R_hat = compute_residual_hat(U_data, x_data, pde, residual_mode, data_grid)
+            R_hat = compute_residual_hat(
+                U_data, x_data, pde, residual_mode, data_grid, phys_forcing=data_phys_forcing
+            )
             phys_res = compute_part2_physics_loss(R_hat, data_grid, arm=arm, sobolev_s=sobolev_s)
             total = es + lambda_scaled * phys_res.mean
             total.backward()
@@ -857,7 +915,9 @@ def _pno_data_step_backward(
     neg_frac = 0.0
     is_neg = False
     if include_same_input_physics and arm != "none" and lambda_scaled > 0.0:
-        R_hat = compute_residual_hat(U_leaf, x_data, pde, residual_mode, data_grid)
+        R_hat = compute_residual_hat(
+            U_leaf, x_data, pde, residual_mode, data_grid, phys_forcing=data_phys_forcing
+        )
         phys_res = compute_part2_physics_loss(R_hat, data_grid, arm=arm, sobolev_s=sobolev_s)
         total = es + lambda_scaled * phys_res.mean
         phys_val = float(phys_res.mean.detach().item())
@@ -933,6 +993,8 @@ def train_part2_pno(
     run_id: str,
     checkpoint_dir: Path | str,
     unlabeled_phys_x: torch.Tensor | None = None,
+    data_phys_forcing: torch.Tensor | None = None,
+    unlabeled_phys_forcing: torch.Tensor | None = None,
     extra_meta: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Train a `Part2FNO` with unbiased L^2 Hilbert Energy Score + scale-matched physics loss.
@@ -954,6 +1016,10 @@ def train_part2_pno(
 
     data_n = int(train_x.shape[-1])
     data_grid = FourierGrid.create(n=data_n, dtype=dt, device=dev)
+    data_phys_f = data_phys_forcing.to(device=dev, dtype=dt) if data_phys_forcing is not None else None
+    unlab_phys_f = (
+        unlabeled_phys_forcing.to(device=dev, dtype=dt) if unlabeled_phys_forcing is not None else None
+    )
 
     use_separate_phys = unlabeled_phys_x is not None and arm != "none"
     if use_separate_phys:
@@ -1043,6 +1109,7 @@ def train_part2_pno(
                 chunk_draws=config.chunk_draws,
                 chunk_pairs=config.chunk_pairs,
                 generator=draw_gen,
+                data_phys_forcing=data_phys_f,
             )
 
             if use_separate_phys and weights.lambda_scaled > 0.0:
@@ -1061,6 +1128,7 @@ def train_part2_pno(
                     n_draws=config.n_train_draws,
                     chunk_draws=config.chunk_draws,
                     generator=draw_gen,
+                    phys_forcing=unlab_phys_f,
                 )
             else:
                 phys_val, neg_frac, is_neg = phys_val_same, neg_frac_same, is_neg_same
@@ -1243,6 +1311,8 @@ def train_part2_deep_ensemble(
     checkpoint_dir: Path | str,
     device: torch.device | str = "cpu",
     unlabeled_phys_x: torch.Tensor | None = None,
+    data_phys_forcing: torch.Tensor | None = None,
+    unlabeled_phys_forcing: torch.Tensor | None = None,
     extra_meta: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Train a Deep Ensemble of independent deterministic `Part2FNO` members (default 5).
@@ -1269,6 +1339,10 @@ def train_part2_deep_ensemble(
 
     data_n = int(train_x.shape[-1])
     data_grid = FourierGrid.create(n=data_n, dtype=dt, device=dev)
+    data_phys_f = data_phys_forcing.to(device=dev, dtype=dt) if data_phys_forcing is not None else None
+    unlab_phys_f = (
+        unlabeled_phys_forcing.to(device=dev, dtype=dt) if unlabeled_phys_forcing is not None else None
+    )
 
     use_separate_phys = unlabeled_phys_x is not None and arm != "none"
     if use_separate_phys:
@@ -1372,14 +1446,18 @@ def train_part2_deep_ensemble(
                         p_idx = phys_sampler.next_indices()
                         xp = phys_x_pool[p_idx]
                         pred_p = member.forward_deterministic(xp)
-                        R_hat = compute_residual_hat(pred_p, xp, pde, residual_mode, phys_grid)
+                        R_hat = compute_residual_hat(
+                            pred_p, xp, pde, residual_mode, phys_grid, phys_forcing=unlab_phys_f
+                        )
                         phys_res = compute_part2_physics_loss(
                             R_hat, phys_grid, arm="deterministic", sobolev_s=weights.sobolev_s
                         )
                         (weights.lambda_scaled * phys_res.mean).backward()
                         phys_val = float(phys_res.mean.detach().item())
                     else:
-                        R_hat = compute_residual_hat(pred, xb, pde, residual_mode, data_grid)
+                        R_hat = compute_residual_hat(
+                            pred, xb, pde, residual_mode, data_grid, phys_forcing=data_phys_f
+                        )
                         phys_res = compute_part2_physics_loss(
                             R_hat, data_grid, arm="deterministic", sobolev_s=weights.sobolev_s
                         )
@@ -1534,16 +1612,36 @@ def train_part2_deep_ensemble(
 
 
 # ---------------------------------------------------------------------------
-# Validation lambda selection from 1-seed sweep (§4.1 guardrail 3)
+# Validation lambda selection from 1-seed sweep (§4.1 guardrail 3 & §4.3)
 # ---------------------------------------------------------------------------
 
+DEFAULT_BASE_LAMBDA_GRID: tuple[float, ...] = (1e-3, 1e-2, 1e-1, 1.0)
+DEFAULT_EDGE_REL_TOL: float = 0.005
 
-def select_best_lambda_from_runs(runs: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+
+def _matches_grid_value(val: float, grid_val: float) -> bool:
+    return math.isclose(val, grid_val, rel_tol=1e-9, abs_tol=1e-12)
+
+
+def select_best_lambda_from_runs(
+    runs: list[dict[str, Any]],
+    *,
+    base_grid: Sequence[float] = DEFAULT_BASE_LAMBDA_GRID,
+    edge_rel_tol: float = DEFAULT_EDGE_REL_TOL,
+) -> dict[str, dict[str, Any]]:
     """Select validation-optimal `lambda_tilde*` per `(model_family, arm, preconditioner, residual_mode)`.
 
-    Uses minimum finite `val_rel_l2_mean_error` strictly per §4.1 guardrail 3.
+    Uses minimum finite `val_rel_l2_mean_error` strictly per §4.1 guardrail 3, and applies the
+    §4.3 edge-of-grid rule:
+      1. Identify the best finite base-grid run (falling back to all runs if no base-grid runs
+         exist for that group, e.g. smoke runs).
+      2. If the best base-grid run sits at the lower or upper boundary of `base_grid`, set
+         `boundary_hit=True`. If an extension run exists on the corresponding side (`< min(base_grid)`
+         or `> max(base_grid)`), adopt the best extension run only if
+         `ext_err < boundary_err * (1.0 - edge_rel_tol)` (strictly > 0.5% relative improvement);
+         otherwise retain the boundary run and record `extension_adopted=False`.
     """
-    best_by_group: dict[str, dict[str, Any]] = {}
+    grouped: dict[str, list[dict[str, Any]]] = {}
     for run in runs:
         val_err = run.get("val_rel_l2_mean_error")
         if val_err is None or not math.isfinite(float(val_err)):
@@ -1554,33 +1652,132 @@ def select_best_lambda_from_runs(runs: list[dict[str, Any]]) -> dict[str, dict[s
             run["preconditioner"],
             run["residual_mode"],
         )
-        prev = best_by_group.get(gkey)
-        if prev is None or float(val_err) < float(prev["val_rel_l2_mean_error"]):
-            best_by_group[gkey] = {
-                "group_key": gkey,
-                "model_family": run["model_family"],
-                "arm": run["arm"],
-                "preconditioner": run["preconditioner"],
-                "sobolev_s": float(run["sobolev_s"]),
-                "residual_mode": run["residual_mode"],
-                "lambda_tilde": float(run["lambda_tilde"]),
-                "lambda_scaled": float(run["lambda_scaled"]),
-                "lambda_orig": float(run["lambda_orig"]),
-                "run_id": run["run_id"],
-                "val_rel_l2_mean_error": float(val_err),
-                "val_es_l2": run.get("val_es_l2"),
-            }
+        grouped.setdefault(gkey, []).append(run)
+
+    base_sorted = tuple(sorted(float(v) for v in base_grid))
+    lower_bound = base_sorted[0] if base_sorted else None
+    upper_bound = base_sorted[-1] if base_sorted else None
+
+    best_by_group: dict[str, dict[str, Any]] = {}
+    for gkey, group_runs in grouped.items():
+        first_arm = group_runs[0]["arm"]
+        if first_arm == "none":
+            chosen = min(group_runs, key=lambda r: float(r["val_rel_l2_mean_error"]))
+            boundary_hit = False
+            boundary_side: str | None = None
+            extension_evaluated = False
+            extension_adopted = False
+        else:
+            base_runs = [
+                r
+                for r in group_runs
+                if any(_matches_grid_value(float(r["lambda_tilde"]), g) for g in base_sorted)
+            ]
+            if base_runs and lower_bound is not None and upper_bound is not None:
+                best_base = min(base_runs, key=lambda r: float(r["val_rel_l2_mean_error"]))
+                best_base_lt = float(best_base["lambda_tilde"])
+                best_base_err = float(best_base["val_rel_l2_mean_error"])
+                at_lower = _matches_grid_value(best_base_lt, lower_bound)
+                at_upper = _matches_grid_value(best_base_lt, upper_bound)
+                boundary_hit = bool(at_lower or at_upper)
+                boundary_side = "lower" if at_lower else ("upper" if at_upper else None)
+
+                if at_lower:
+                    ext_runs = [
+                        r
+                        for r in group_runs
+                        if float(r["lambda_tilde"]) < lower_bound * (1.0 - 1e-9)
+                    ]
+                elif at_upper:
+                    ext_runs = [
+                        r
+                        for r in group_runs
+                        if float(r["lambda_tilde"]) > upper_bound * (1.0 + 1e-9)
+                    ]
+                else:
+                    ext_runs = []
+
+                extension_evaluated = len(ext_runs) > 0
+                if extension_evaluated:
+                    best_ext = min(ext_runs, key=lambda r: float(r["val_rel_l2_mean_error"]))
+                    ext_err = float(best_ext["val_rel_l2_mean_error"])
+                    if ext_err < best_base_err * (1.0 - float(edge_rel_tol)):
+                        chosen = best_ext
+                        extension_adopted = True
+                    else:
+                        chosen = best_base
+                        extension_adopted = False
+                else:
+                    chosen = best_base
+                    extension_adopted = False
+            else:
+                chosen = min(group_runs, key=lambda r: float(r["val_rel_l2_mean_error"]))
+                boundary_hit = False
+                boundary_side = None
+                extension_evaluated = False
+                extension_adopted = False
+
+        best_by_group[gkey] = {
+            "group_key": gkey,
+            "model_family": chosen["model_family"],
+            "arm": chosen["arm"],
+            "preconditioner": chosen["preconditioner"],
+            "sobolev_s": float(chosen["sobolev_s"]),
+            "residual_mode": chosen["residual_mode"],
+            "lambda_tilde": float(chosen["lambda_tilde"]),
+            "lambda_scaled": float(chosen["lambda_scaled"]),
+            "lambda_orig": float(chosen["lambda_orig"]),
+            "run_id": chosen["run_id"],
+            "val_rel_l2_mean_error": float(chosen["val_rel_l2_mean_error"]),
+            "val_es_l2": chosen.get("val_es_l2"),
+            "boundary_hit": boundary_hit,
+            "boundary_side": boundary_side,
+            "extension_evaluated": extension_evaluated,
+            "extension_adopted": extension_adopted,
+            "edge_rel_tol": float(edge_rel_tol),
+        }
     return best_by_group
 
 
-def select_best_lambda_from_sweep(sweep_dir: Path | str) -> dict[str, dict[str, Any]]:
-    """Read `manifest.json` from a 1-seed sweep directory and return validation-optimal lambda_tilde* per group."""
-    p = Path(sweep_dir)
-    manifest_path = p if p.is_file() else (p / "manifest.json")
-    if not manifest_path.exists():
-        raise FileNotFoundError(f"Sweep manifest not found at {manifest_path}.")
-    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    runs = manifest.get("runs", [])
-    if not runs:
-        raise ValueError(f"Sweep manifest {manifest_path} contains no runs.")
-    return select_best_lambda_from_runs(runs)
+def select_best_lambda_from_sweeps(
+    sweep_dirs: Path | str | Sequence[Path | str],
+    *,
+    base_grid: Sequence[float] = DEFAULT_BASE_LAMBDA_GRID,
+    edge_rel_tol: float = DEFAULT_EDGE_REL_TOL,
+) -> dict[str, dict[str, Any]]:
+    """Read and merge `manifest.json` from one or more 1-seed sweep directories and select `lambda_tilde*`."""
+    paths = [sweep_dirs] if isinstance(sweep_dirs, (Path, str)) else list(sweep_dirs)
+    if not paths:
+        raise ValueError("Expected at least one sweep directory.")
+
+    merged_runs: list[dict[str, Any]] = []
+    for sweep_dir in paths:
+        p = Path(sweep_dir)
+        manifest_path = p if p.is_file() else (p / "manifest.json")
+        if not manifest_path.exists():
+            raise FileNotFoundError(f"Sweep manifest not found at {manifest_path}.")
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        runs = manifest.get("runs", [])
+        if not runs:
+            raise ValueError(f"Sweep manifest {manifest_path} contains no runs.")
+        merged_runs.extend(runs)
+
+    return select_best_lambda_from_runs(
+        merged_runs,
+        base_grid=base_grid,
+        edge_rel_tol=edge_rel_tol,
+    )
+
+
+def select_best_lambda_from_sweep(
+    sweep_dir: Path | str | Sequence[Path | str],
+    *,
+    base_grid: Sequence[float] = DEFAULT_BASE_LAMBDA_GRID,
+    edge_rel_tol: float = DEFAULT_EDGE_REL_TOL,
+) -> dict[str, dict[str, Any]]:
+    """Read `manifest.json` from one (or more) 1-seed sweep directories and return validation-optimal lambda_tilde* per group."""
+    return select_best_lambda_from_sweeps(
+        sweep_dir,
+        base_grid=base_grid,
+        edge_rel_tol=edge_rel_tol,
+    )

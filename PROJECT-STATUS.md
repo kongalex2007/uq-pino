@@ -151,30 +151,35 @@ The between-seed comparison writes individual estimates and descriptive sample s
 
 ### Part II (Post-course extension — [`PINO-Research-Extension v3.md`](PINO-Research-Extension%20v3.md))
 
-- **Code implementation & Stage 0 verification complete:** All Part II library modules (`src/uq_pino/models.py`, `src/uq_pino/part2_losses.py`, `src/uq_pino/darcy.py`, `src/uq_pino/part2_data.py`, `src/uq_pino/llla.py`, `src/uq_pino/conformal.py`, `src/uq_pino/part2_metrics.py`, `src/uq_pino/part2_train.py`, `src/uq_pino/part2_figures.py`), CLIs ([`scripts/check_part2_math.py`](scripts/check_part2_math.py), [`scripts/pilot_part2.py`](scripts/pilot_part2.py), [`scripts/train_part2.py`](scripts/train_part2.py), [`scripts/evaluate_part2.py`](scripts/evaluate_part2.py)), GPU launcher hooks ([`scripts/colab_train.sh`](scripts/colab_train.sh), [`scripts/vast-train.sh`](scripts/vast-train.sh)), and Part II test suites (`tests/test_part2_models_losses.py`, `tests/test_part2_data_solvers.py`, `tests/test_part2_uq_metrics.py`, `tests/test_part2_pipeline.py`) are implemented and verified:
-  - **Stage 0 full verification (`uv run python scripts/check_part2_math.py`):** Passes all 6 checks (`66.09s` on CPU), including Proposition 1 identities, dynamic-grid `SpectralConv2d`/`Part2FNO` discretization consistency across $32^2\text{–}256^2$, Poisson 3-way mismatch & $H^{-2}$ seminorm bound (`0.95120`), Proposition 3 LLLA feature match & Loewner bound, Darcy self-adjointness / 3/2-rule dealiasing / $256^2$ vs. $512^2$ PCG convergence (max relative $L^2$ error `3.07e-12`), and the §2.2 band measurability gate.
-  - **Unit & end-to-end smoke pipeline tests:** `uv run pytest` passes all `90` tests (all `51` Part I tests + `39` Part II tests), exercising Stage 0 `--fast`, Stage 1 `--smoke`, Poisson train $\to$ evaluate (with LLLA Loewner check and Band-3 measurability gating) $\to$ `--plot-only`, and Darcy PNO + Deep Ensemble + `--multi-seed-from` + `--split test` (`newly_revealed_fine`) + `--compare` in isolated temporary directories. Repository `runs/` and `data/` remain untouched.
-- **Stage 1 timed pilot and Stage 2 training have not been started yet.** Ready-to-run commands when launching Part II GPU experiments:
+- **Code implementation, Stage 0 verification & pre-Stage-1 audit fixes complete:** All Part II library modules (`src/uq_pino/models.py`, `src/uq_pino/part2_losses.py`, `src/uq_pino/darcy.py`, `src/uq_pino/part2_data.py`, `src/uq_pino/llla.py`, `src/uq_pino/conformal.py`, `src/uq_pino/part2_metrics.py`, `src/uq_pino/part2_train.py`, `src/uq_pino/part2_figures.py`), CLIs ([`scripts/check_part2_math.py`](scripts/check_part2_math.py), [`scripts/pilot_part2.py`](scripts/pilot_part2.py), [`scripts/train_part2.py`](scripts/train_part2.py), [`scripts/evaluate_part2.py`](scripts/evaluate_part2.py)), GPU launcher hooks ([`scripts/colab_train.sh`](scripts/colab_train.sh), [`scripts/vast-train.sh`](scripts/vast-train.sh)), and Part II test suites (`tests/test_part2_models_losses.py`, `tests/test_part2_data_solvers.py`, `tests/test_part2_uq_metrics.py`, `tests/test_part2_pipeline.py`) are implemented and verified (including Option B Darcy forcing separation with full $f_{31}$ PDE solves/residuals and grid-invariant $f_{15}$ conditioning inputs, MC-debiased 64-draw PNO validation selection, matched Regime A `darcy_unlabeled` preset, and Stage 1 spread-to-error / survival gate & full-matrix budget projection):
+  - **Stage 0 full verification (`uv run python scripts/check_part2_math.py`):** Passes all 6 checks, including Proposition 1 identities, dynamic-grid `SpectralConv2d`/`Part2FNO` discretization consistency across $32^2\text{–}256^2$, Poisson 3-way mismatch & $H^{-2}$ seminorm bound (`0.95120`), Proposition 3 LLLA feature match & Loewner bound, Darcy self-adjointness / 3/2-rule dealiasing / $256^2$ vs. $512^2$ PCG convergence (max relative $L^2$ error `3.07e-12`, coarse $32^2$ projected residual `0.253`), and the §2.2 band measurability gate (confirming that `max_k_f = 31` passes Band 3 whereas `max_k_f = 15` fails Band 3 at `0.045%` $L^2$ / `0.87%` $H^1$).
+  - **Unit & end-to-end smoke pipeline tests:** `uv run pytest` passes all `93` tests (all `51` Part I tests + `42` Part II tests), exercising Stage 0 `--fast`, Stage 1 `--smoke`, Option B Darcy conditioning invariance, MC-debiased validation selection, `darcy_unlabeled` preset, Poisson train $\to$ evaluate (with LLLA Loewner check and Band-3 measurability gating) $\to$ `--plot-only`, and Darcy PNO + Deep Ensemble + `--multi-seed-from` + `--split test` (`newly_revealed_fine`) + `--compare` in isolated temporary directories. Repository `runs/` and `data/` remain untouched.
+- **Stage 1 timed pilot and Stage 2 training have not been started yet.** Ready-to-run commands under the Frozen Protocol for Part II (seed 0 development sweep on validation, then frozen replication on seeds 1–3):
 
 ```bash
 # Stage 1 timed GPU pilot (spread survival, unbiased_mean stability, 128^2 Regime B Darcy timing)
 scripts/vast-train.sh --part2-pilot
 # (or on Colab: COLAB_GPU=A100 scripts/colab_train.sh --part2-pilot)
 
-# Stage 2 core experiments (1-seed validation sweep, then 3-seed replication via --multi-seed-from)
-scripts/vast-train.sh --part2-train --experiment poisson_mismatch --seed 1
-scripts/vast-train.sh --part2-train --experiment poisson_unlabeled --seed 1
-scripts/vast-train.sh --part2-train --experiment poisson_regime_b --seed 1
-scripts/vast-train.sh --part2-train --experiment darcy_core --seed 1
-scripts/vast-train.sh --part2-train --experiment darcy_core --model-family deep_ensemble --seed 1
-scripts/vast-train.sh --part2-train --experiment darcy_regime_b --seed 1
-# Example multi-seed replication carrying validation-selected lambda_tilde* from seed 1:
-scripts/vast-train.sh --part2-train --experiment darcy_core --seed 2 --multi-seed-from runs/part2/darcy/darcy_core/seed1/attempt_001
+# Stage 2 development 1-seed validation sweeps (seed 0 only; test split untouched)
+scripts/vast-train.sh --part2-train --experiment poisson_mismatch --seed 0
+scripts/vast-train.sh --part2-train --experiment poisson_unlabeled --seed 0
+scripts/vast-train.sh --part2-train --experiment poisson_regime_b --seed 0
+scripts/vast-train.sh --part2-train --experiment darcy_core --seed 0
+scripts/vast-train.sh --part2-train --experiment darcy_core --model-family deep_ensemble --seed 0
+scripts/vast-train.sh --part2-train --experiment darcy_unlabeled --seed 0
+scripts/vast-train.sh --part2-train --experiment darcy_unlabeled --model-family deep_ensemble --seed 0
+scripts/vast-train.sh --part2-train --experiment darcy_regime_b --seed 0
 
-# Cross-resolution evaluation (validation default; explicit --split test for held-out test pass)
+# Frozen multi-seed replication (seeds 1, 2, 3) carrying validation-selected lambda_tilde* from seed 0:
+scripts/vast-train.sh --part2-train --experiment darcy_core --seed 1 --multi-seed-from runs/part2/darcy/darcy_core/seed0/attempt_001
+scripts/vast-train.sh --part2-train --experiment darcy_core --seed 2 --multi-seed-from runs/part2/darcy/darcy_core/seed0/attempt_001
+scripts/vast-train.sh --part2-train --experiment darcy_core --seed 3 --multi-seed-from runs/part2/darcy/darcy_core/seed0/attempt_001
+
+# Cross-resolution evaluation (validation default; single --split test pass on frozen replication seeds 1-3)
 scripts/vast-train.sh --part2-evaluate --run runs/part2/darcy/darcy_core/seed1/attempt_001 --split val
 scripts/vast-train.sh --part2-evaluate --run runs/part2/darcy/darcy_core/seed1/attempt_001 --split test
-# Local re-plotting and between-seed aggregation from cached evaluation directories:
+# Local re-plotting and between-seed aggregation from cached replication evaluation directories:
 uv run python scripts/evaluate_part2.py --plot-only runs/part2_evaluation/darcy/darcy_core/seed1/attempt_001
-uv run python scripts/evaluate_part2.py --compare runs/part2_evaluation/darcy/darcy_core/seed1/attempt_001 runs/part2_evaluation/darcy/darcy_core/seed2/attempt_001
+uv run python scripts/evaluate_part2.py --compare runs/part2_evaluation/darcy/darcy_core/seed1/attempt_001 runs/part2_evaluation/darcy/darcy_core/seed2/attempt_001 runs/part2_evaluation/darcy/darcy_core/seed3/attempt_001
 ```

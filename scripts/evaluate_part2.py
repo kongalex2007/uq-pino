@@ -211,7 +211,7 @@ def _build_cond_inputs(
         return f.unsqueeze(1)
     if pde == "darcy":
         a = entry["a"]
-        forcing_map = dataset["forcing"]
+        forcing_map = dataset.get("cond_forcing", dataset["forcing"])
         f_fixed = forcing_map[grid_n] if grid_n in forcing_map else forcing_map[str(grid_n)]
         f_exp = f_fixed.to(dtype=a.dtype).unsqueeze(0).expand_as(a)
         return torch.stack((a, f_exp), dim=1)

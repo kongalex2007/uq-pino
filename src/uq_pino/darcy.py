@@ -497,6 +497,43 @@ def make_fixed_darcy_forcing(
     return f_n.to(device=device, dtype=dtype)
 
 
+def make_fixed_darcy_cond_forcing(
+    n: int,
+    *,
+    max_k_pde: int = 31,
+    max_k_cond: int = 15,
+    seed: int = DEFAULT_FORCING_SEED,
+    target_rms: float = 1.0,
+    dtype: torch.dtype = torch.float64,
+    device: str | torch.device = "cpu",
+) -> torch.Tensor:
+    """Create the grid-invariant band-limited Darcy conditioning forcing f_15 on grid n x n.
+
+    Constructs the exact `max_k_pde` fixed Darcy PDE forcing (normalized to `target_rms` on
+    `N_ref = max(256, 2*(max_k_pde+1))`), restricts it to strictly resolved conditioning modes
+    `0 < ||k||_inf <= max_k_cond` (default 15, matching the 32^2 training grid), and evaluates
+    on grid `n` without aliasing. Guarantees identical RMS and Fourier spectrum on all grids
+    `n >= 2 * (max_k_cond + 1)` (e.g., 32^2..256^2).
+    """
+    if max_k_cond < 1 or max_k_cond > max_k_pde:
+        raise ValueError(
+            f"Expected 1 <= max_k_cond <= max_k_pde={max_k_pde}, got max_k_cond={max_k_cond}."
+        )
+    if n < 2 or n % 2 != 0:
+        raise ValueError(f"Grid size n must be even and >= 2, got {n}.")
+    n_cond_min = 2 * (max_k_cond + 1)
+    f_band = make_fixed_darcy_forcing(
+        n_cond_min,
+        max_k=max_k_pde,
+        seed=seed,
+        target_rms=target_rms,
+        dtype=torch.float64,
+        device="cpu",
+    )
+    f_n = f_band if n == n_cond_min else spectral_project_rfft2(f_band, n)
+    return f_n.to(device=device, dtype=dtype)
+
+
 def _hermitian_dot(x_hat: torch.Tensor, y_hat: torch.Tensor, w: torch.Tensor) -> torch.Tensor:
     """Real L2 inner product <x, y> computed from rfft2 spectra with Hermitian weights."""
     return (w * (x_hat.real * y_hat.real + x_hat.imag * y_hat.imag)).sum(dim=(-2, -1))

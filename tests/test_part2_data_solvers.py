@@ -26,6 +26,7 @@ from uq_pino.darcy import (
     darcy_residual_hat,
     dealiased_product,
     eval_coeffs_on_grid,
+    make_fixed_darcy_cond_forcing,
     make_fixed_darcy_forcing,
     matern_power_grid,
     permeability_diagnostics,
@@ -448,3 +449,72 @@ def test_part2_darcy_splits_and_measurability(tmp_path: Path) -> None:
     loaded = load_part2_dataset(out_file)
     assert loaded["l_ref_sq"] == ds["l_ref_sq"]
     assert torch.equal(loaded["val"][128]["u"], ds["val"][128]["u"])
+
+
+def test_darcy_option_b_cond_forcing_grid_invariance_and_residual_separation() -> None:
+    """Option B: f_15 conditioning channel has identical RMS & spectrum across 32^2..256^2,
+    while PDE forcing f_31 retains high modes and is used by compute_residual_hat."""
+    from uq_pino.part2_train import build_cond_inputs, compute_channel_rms, compute_residual_hat
+
+    grids = (32, 64, 128, 256)
+    f_cond = {n: make_fixed_darcy_cond_forcing(n, max_k_pde=31, max_k_cond=15) for n in grids}
+    f_pde = {n: make_fixed_darcy_forcing(n, max_k=31) for n in grids}
+
+    # On 32^2, f_cond == f_pde; on >= 64^2, f_pde has extra energy in 16 <= ||k||_inf <= 31
+    assert torch.allclose(f_cond[32], f_pde[32], atol=1e-14)
+    rms_32 = float(spatial_l2_norm(f_cond[32]).item())
+    f32_hat = rfft2_norm(f_cond[32])
+    ref_low = torch.cat((f32_hat[:16, :16], f32_hat[-15:, :16]), dim=0)
+
+    for n in grids:
+        assert math.isclose(float(spatial_l2_norm(f_cond[n]).item()), rms_32, rel_tol=1e-13)
+        gn = FourierGrid.create(n=n, dtype=torch.float64)
+        fn_hat = rfft2_norm(f_cond[n])
+        low = torch.cat((fn_hat[:16, :16], fn_hat[-15:, :16]), dim=0)
+        assert torch.allclose(low, ref_low, atol=1e-13)
+        high_mask = gn.k_inf > 15
+        if bool(high_mask.any().item()):
+            assert float(fn_hat[high_mask].abs().max().item()) < 1e-14
+            if n > 32:
+                assert float(rfft2_norm(f_pde[n])[high_mask].abs().max().item()) > 1e-3
+
+    # Build a small Darcy split and verify channel_rms invariance across 32^2, 64^2, 128^2
+    ds = build_part2_darcy_splits(
+        seed=7,
+        n_train=4,
+        n_unlabeled=4,
+        n_val=4,
+        n_cal=2,
+        n_test=2,
+        n_ref=128,
+        grids=(32, 64, 128),
+        phys_grid_regime_b=64,
+    )
+    assert "cond_forcing" in ds
+    rms_by_grid = {}
+    for n in (32, 64, 128):
+        cond_n = build_cond_inputs(ds["val"], "darcy", n, dtype=torch.float64, forcing=ds["cond_forcing"])
+        rms_by_grid[n] = compute_channel_rms(cond_n)
+    # Channel 1 (cond_forcing f_15) RMS is identical across all grids
+    assert math.isclose(rms_by_grid[32][1], rms_by_grid[64][1], rel_tol=1e-12)
+    assert math.isclose(rms_by_grid[32][1], rms_by_grid[128][1], rel_tol=1e-12)
+
+    # compute_residual_hat requires explicit phys_forcing for Darcy (no silent fallback to cond_inputs[:, 1])
+    grid128 = FourierGrid.create(n=128, dtype=torch.float64)
+    cond128 = build_cond_inputs(ds["val"], "darcy", 128, dtype=torch.float64, forcing=ds["cond_forcing"])
+    u128 = ds["val"][128]["u"]
+    with pytest.raises(ValueError, match="phys_forcing"):
+        compute_residual_hat(u128, cond128, "darcy", "darcy_dealiased", grid128)
+
+    # With phys_forcing=ds["forcing"][128] (full f_31), residual on true u_128 is near zero,
+    # whereas passing band-limited cond_forcing (f_15) leaves a large high-frequency mismatch.
+    res_pde = compute_residual_hat(
+        u128, cond128, "darcy", "darcy_dealiased", grid128, phys_forcing=ds["forcing"][128]
+    )
+    res_cond = compute_residual_hat(
+        u128, cond128, "darcy", "darcy_dealiased", grid128, phys_forcing=ds["cond_forcing"][128]
+    )
+    rel_pde = float((spectral_l2_sq(res_pde, grid128) / spatial_l2_sq(ds["forcing"][128])).sqrt().max().item())
+    rel_cond = float((spectral_l2_sq(res_cond, grid128) / spatial_l2_sq(ds["forcing"][128])).sqrt().max().item())
+    assert rel_pde < 1e-9
+    assert rel_cond > 0.1

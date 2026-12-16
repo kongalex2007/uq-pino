@@ -32,6 +32,7 @@ from uq_pino.darcy import (
     DEFAULT_FORCING_SEED,
     _compact_coeff_axes,
     eval_coeffs_on_grid,
+    make_fixed_darcy_cond_forcing,
     make_fixed_darcy_forcing,
     permeability_diagnostics,
     point_subsample,
@@ -110,6 +111,7 @@ class Part2DarcyConfig:
     alpha: float = 1.75
     sigma_g: float = 0.5
     max_k_f: int = 31
+    max_k_f_cond: int = 15
     forcing_seed: int = DEFAULT_FORCING_SEED
     forcing_rms: float = 1.0
     solver_tol: float = 1e-10
@@ -589,12 +591,25 @@ def build_part2_darcy_splits(
     grid_ref = FourierGrid.create(n=cfg.n_ref, dtype=torch.float64, device=dev)
     grid_train = FourierGrid.create(n=cfg.train_grid, dtype=torch.float64, device=dev)
 
-    # Fixed deterministic multi-frequency forcing f, spectrally projected to every needed grid
+    # Fixed deterministic multi-frequency PDE forcing f (max_k_f=31) for solves & residuals,
+    # plus grid-invariant band-limited conditioning forcing f_15 (max_k_f_cond=15) for network inputs
     all_needed_grids = sorted(set(cfg.grids) | {cfg.train_grid, cfg.phys_grid_regime_b, cfg.n_ref})
     forcing_raw: dict[int, torch.Tensor] = {
         n: make_fixed_darcy_forcing(
             n,
             max_k=cfg.max_k_f,
+            seed=cfg.forcing_seed,
+            target_rms=cfg.forcing_rms,
+            dtype=torch.float64,
+            device=dev,
+        )
+        for n in all_needed_grids
+    }
+    cond_forcing_raw: dict[int, torch.Tensor] = {
+        n: make_fixed_darcy_cond_forcing(
+            n,
+            max_k_pde=cfg.max_k_f,
+            max_k_cond=cfg.max_k_f_cond,
             seed=cfg.forcing_seed,
             target_rms=cfg.forcing_rms,
             dtype=torch.float64,
@@ -637,6 +652,9 @@ def build_part2_darcy_splits(
 
     forcing_scaled: dict[int, torch.Tensor] = {
         n: _cast_real(f_n * inv_sigma, out_dtype) for n, f_n in forcing_raw.items()
+    }
+    cond_forcing_scaled: dict[int, torch.Tensor] = {
+        n: _cast_real(f_n * inv_sigma, out_dtype) for n, f_n in cond_forcing_raw.items()
     }
 
     train_split: dict[Any, Any] = {
@@ -754,6 +772,7 @@ def build_part2_darcy_splits(
         "l_ref": l_ref,
         "l_ref_sq": l_ref_sq,
         "forcing": forcing_scaled,
+        "cond_forcing": cond_forcing_scaled,
         "seeds": {name: _split_seed(seed, name) for name in _SPLIT_SEED_OFFSETS},
         "train": train_split,
         "unlabeled": unlabeled_split,
