@@ -5,6 +5,10 @@
 #   scripts/vast-train.sh --smoke
 #   scripts/vast-train.sh --recovery [--smoke | --all-arms]
 #   scripts/vast-train.sh --evaluate [--run runs/section_5_2/seed0/attempt_006 ...]
+#   scripts/vast-train.sh --part2-check [check_part2_math args...]
+#   scripts/vast-train.sh --part2-pilot [pilot_part2 args...]
+#   scripts/vast-train.sh --part2-train [train_part2 args...]
+#   scripts/vast-train.sh --part2-evaluate --run runs/part2/... [...]
 #   VAST_GPU=A100_SXM4 VAST_MAX_DPH=1.50 scripts/vast-train.sh --recovery --seed 1 --all-arms
 #
 # Env knobs:
@@ -49,6 +53,18 @@ if [[ "${1:-}" == --recovery ]]; then
   shift
 elif [[ "${1:-}" == --evaluate ]]; then
   TRAIN_SCRIPT=evaluate_recovery.py
+  shift
+elif [[ "${1:-}" == --part2-check ]]; then
+  TRAIN_SCRIPT=check_part2_math.py
+  shift
+elif [[ "${1:-}" == --part2-pilot ]]; then
+  TRAIN_SCRIPT=pilot_part2.py
+  shift
+elif [[ "${1:-}" == --part2-train ]]; then
+  TRAIN_SCRIPT=train_part2.py
+  shift
+elif [[ "${1:-}" == --part2-evaluate ]]; then
+  TRAIN_SCRIPT=evaluate_part2.py
   shift
 fi
 
@@ -283,6 +299,65 @@ for p in paths:
 PY
     echo "[vast-train] syncing evaluation inputs" >&2
     rsync -azr --info=progress2 --relative --files-from="$WORK/eval_paths.txt" -e "$RSYNC_RSH" \
+      . "$SSH_TARGET:$REMOTE/"
+  fi
+fi
+
+if [[ "$TRAIN_SCRIPT" == evaluate_part2.py ]]; then
+  # Sync target Part II run/eval dirs and any referenced repo-relative dataset or CSV files.
+  python3 - "$ROOT" "$@" > "$WORK/part2_eval_paths.txt" <<'PY'
+import argparse, json, pathlib, sys
+
+root = pathlib.Path(sys.argv[1]).resolve()
+parser = argparse.ArgumentParser(add_help=False)
+parser.add_argument("--run", type=pathlib.Path)
+parser.add_argument("--plot-only", type=pathlib.Path)
+parser.add_argument("--compare", type=pathlib.Path, nargs="+")
+parser.add_argument("--data-path", type=pathlib.Path)
+parser.add_argument("--part1-csv", type=pathlib.Path)
+ns, _ = parser.parse_known_args(sys.argv[2:])
+
+paths = []
+if ns.compare:
+    paths.extend(ns.compare)
+elif ns.plot_only:
+    paths.append(ns.plot_only)
+elif ns.run:
+    paths.append(ns.run)
+if ns.data_path:
+    paths.append(ns.data_path)
+if ns.part1_csv:
+    paths.append(ns.part1_csv)
+
+for p in list(paths):
+    if p.is_dir():
+        args_file = p / "arguments.json"
+        if args_file.is_file():
+            ds = json.loads(args_file.read_text()).get("dataset_path")
+            if ds:
+                ds_p = pathlib.Path(ds)
+                if ds_p not in paths:
+                    paths.append(ds_p)
+
+seen = set()
+for p in paths:
+    if not p.exists():
+        sys.exit(f"[vast-train] Part II evaluation input not found: {p}")
+    resolved = p.resolve()
+    try:
+        rel = resolved.relative_to(root)
+    except ValueError:
+        continue
+    if rel.parts and rel.parts[0] == "data":
+        continue
+    s = rel.as_posix()
+    if s not in seen:
+        seen.add(s)
+        print(s)
+PY
+  if [[ -s "$WORK/part2_eval_paths.txt" ]]; then
+    echo "[vast-train] syncing Part II evaluation inputs" >&2
+    rsync -azr --info=progress2 --relative --files-from="$WORK/part2_eval_paths.txt" -e "$RSYNC_RSH" \
       . "$SSH_TARGET:$REMOTE/"
   fi
 fi

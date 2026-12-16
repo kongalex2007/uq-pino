@@ -14,7 +14,7 @@
 ## 2. Current state of Part I (`uq-pino`)
 
 - **Section 5.1 mathematical verification:** Complete (`uv run python scripts/check_math.py` passes all 8 checks).
-- **Test suite:** `uv run pytest` passes (`51 passed` across `tests/test_math_checks.py`, `tests/test_population.py`, `tests/test_training.py`, `tests/test_recovery.py`, `tests/test_evaluation.py`, `tests/test_agent_log.py`). The recovery smoke test pins `OMP_NUM_THREADS=1` and `MKL_NUM_THREADS=1` to eliminate multithreaded float32 reduction drift across paired runs.
+- **Test suite:** `uv run pytest` passes (`90 passed` across Part I tests `tests/test_math_checks.py`, `tests/test_population.py`, `tests/test_training.py`, `tests/test_recovery.py`, `tests/test_evaluation.py`, `tests/test_agent_log.py` and Part II tests `tests/test_part2_models_losses.py`, `tests/test_part2_data_solvers.py`, `tests/test_part2_uq_metrics.py`, `tests/test_part2_pipeline.py`). The recovery smoke test pins `OMP_NUM_THREADS=1` and `MKL_NUM_THREADS=1` to eliminate multithreaded float32 reduction drift across paired runs.
 - **Seed 0 development (`attempt_001`–`attempt_006` + evaluation `attempt_002`):** Complete. Validation only; the held-out test split (`data/setting2_seed0.pt`) has never been evaluated.
 - **Frozen replication protocol:** Implemented in [`scripts/train_recovery.py`](scripts/train_recovery.py) and documented in [`PINO-Class-Project v3.md`](PINO-Class-Project%20v3.md#frozen-protocol-for-replication). Replication seeds carry $\lambda_{\rm orig}=5.0757\times 10^{-7}$ from `attempt_004` and set $\lambda_{\rm scaled}=\lambda_{\rm orig}\sigma_u$ per split (giving $\kappa=0.297$ on seed 1 and $\kappa=0.299$ on seed 2).
 - **Frozen replication (seeds 1 and 2 — validation and held-out test):** Complete. Both seeds trained under `frozen_replication` (`scientific_run: true`) and scored across all 72 checkpoints (`8` completions, `64` draws/input) on both validation (`200` families; [`runs/evaluation/between_seeds/attempt_001/between_seeds.csv`](runs/evaluation/between_seeds/attempt_001/between_seeds.csv)) and the single confirmatory held-out test pass (`400` families; [`runs/test_evaluation/between_seeds/attempt_001/between_seeds.csv`](runs/test_evaluation/between_seeds/attempt_001/between_seeds.csv)). The seed-0 development test split (`data/setting2_seed0.pt`) remains untouched.
@@ -151,4 +151,30 @@ The between-seed comparison writes individual estimates and descriptive sample s
 
 ### Part II (Post-course extension — [`PINO-Research-Extension v3.md`](PINO-Research-Extension%20v3.md))
 
-- Not yet started. First code step when moving to Part II: generalize `SpectralConv2d` and `LatentFNO.check_grid` (`src/uq_pino/models.py`) from fixed `self.n = 32` to dynamic even grid sizes `(H, W)` for $32^2\to 256^2$ evaluation.
+- **Code implementation & Stage 0 verification complete:** All Part II library modules (`src/uq_pino/models.py`, `src/uq_pino/part2_losses.py`, `src/uq_pino/darcy.py`, `src/uq_pino/part2_data.py`, `src/uq_pino/llla.py`, `src/uq_pino/conformal.py`, `src/uq_pino/part2_metrics.py`, `src/uq_pino/part2_train.py`, `src/uq_pino/part2_figures.py`), CLIs ([`scripts/check_part2_math.py`](scripts/check_part2_math.py), [`scripts/pilot_part2.py`](scripts/pilot_part2.py), [`scripts/train_part2.py`](scripts/train_part2.py), [`scripts/evaluate_part2.py`](scripts/evaluate_part2.py)), GPU launcher hooks ([`scripts/colab_train.sh`](scripts/colab_train.sh), [`scripts/vast-train.sh`](scripts/vast-train.sh)), and Part II test suites (`tests/test_part2_models_losses.py`, `tests/test_part2_data_solvers.py`, `tests/test_part2_uq_metrics.py`, `tests/test_part2_pipeline.py`) are implemented and verified:
+  - **Stage 0 full verification (`uv run python scripts/check_part2_math.py`):** Passes all 6 checks (`66.09s` on CPU), including Proposition 1 identities, dynamic-grid `SpectralConv2d`/`Part2FNO` discretization consistency across $32^2\text{–}256^2$, Poisson 3-way mismatch & $H^{-2}$ seminorm bound (`0.95120`), Proposition 3 LLLA feature match & Loewner bound, Darcy self-adjointness / 3/2-rule dealiasing / $256^2$ vs. $512^2$ PCG convergence (max relative $L^2$ error `3.07e-12`), and the §2.2 band measurability gate.
+  - **Unit & end-to-end smoke pipeline tests:** `uv run pytest` passes all `90` tests (all `51` Part I tests + `39` Part II tests), exercising Stage 0 `--fast`, Stage 1 `--smoke`, Poisson train $\to$ evaluate (with LLLA Loewner check and Band-3 measurability gating) $\to$ `--plot-only`, and Darcy PNO + Deep Ensemble + `--multi-seed-from` + `--split test` (`newly_revealed_fine`) + `--compare` in isolated temporary directories. Repository `runs/` and `data/` remain untouched.
+- **Stage 1 timed pilot and Stage 2 training have not been started yet.** Ready-to-run commands when launching Part II GPU experiments:
+
+```bash
+# Stage 1 timed GPU pilot (spread survival, unbiased_mean stability, 128^2 Regime B Darcy timing)
+scripts/vast-train.sh --part2-pilot
+# (or on Colab: COLAB_GPU=A100 scripts/colab_train.sh --part2-pilot)
+
+# Stage 2 core experiments (1-seed validation sweep, then 3-seed replication via --multi-seed-from)
+scripts/vast-train.sh --part2-train --experiment poisson_mismatch --seed 1
+scripts/vast-train.sh --part2-train --experiment poisson_unlabeled --seed 1
+scripts/vast-train.sh --part2-train --experiment poisson_regime_b --seed 1
+scripts/vast-train.sh --part2-train --experiment darcy_core --seed 1
+scripts/vast-train.sh --part2-train --experiment darcy_core --model-family deep_ensemble --seed 1
+scripts/vast-train.sh --part2-train --experiment darcy_regime_b --seed 1
+# Example multi-seed replication carrying validation-selected lambda_tilde* from seed 1:
+scripts/vast-train.sh --part2-train --experiment darcy_core --seed 2 --multi-seed-from runs/part2/darcy/darcy_core/seed1/attempt_001
+
+# Cross-resolution evaluation (validation default; explicit --split test for held-out test pass)
+scripts/vast-train.sh --part2-evaluate --run runs/part2/darcy/darcy_core/seed1/attempt_001 --split val
+scripts/vast-train.sh --part2-evaluate --run runs/part2/darcy/darcy_core/seed1/attempt_001 --split test
+# Local re-plotting and between-seed aggregation from cached evaluation directories:
+uv run python scripts/evaluate_part2.py --plot-only runs/part2_evaluation/darcy/darcy_core/seed1/attempt_001
+uv run python scripts/evaluate_part2.py --compare runs/part2_evaluation/darcy/darcy_core/seed1/attempt_001 runs/part2_evaluation/darcy/darcy_core/seed2/attempt_001
+```

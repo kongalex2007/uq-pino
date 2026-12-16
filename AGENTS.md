@@ -8,17 +8,21 @@ Guidance for agents working in this repo. The science lives in `PINO-Class-Proje
 
 | Path | Role |
 | --- | --- |
-| `src/uq_pino/` | Library: Poisson setting, Fourier helpers, losses, models, training, gates, pilot, exact linear population solver |
+| `src/uq_pino/` | Library: Part I (Poisson Setting 2, Fourier helpers, losses, models, training, gates, pilot, exact linear population solver) and Part II (dynamic-grid `Part2FNO`/`DeepEnsembleFNO`, Darcy solver, Setting 1 data, Sobolev/Energy Score losses, LLLA, conformal transfer, band metrics, Part II training & figures) |
 | `scripts/check_math.py` | Section 5.1 mathematical checks |
 | `scripts/train_baselines.py` | Section 5.2 baselines, recovery gates, and the shared physics weight |
 | `scripts/train_recovery.py` | Fixed versus refreshed training labels at the frozen weight. Seed 0 (default) is development. `--seed N --all-arms` runs a replication seed under the frozen protocol |
 | `scripts/evaluate_recovery.py` | Re-score a complete run on validation (default) or held-out test (`--split test`, frozen replication only), bootstrap paired arms and plot results in `runs/evaluation/` or `runs/test_evaluation/` |
 | `scripts/population_optimum.py` | Solve the exact linear population optimum $J_c(b)$ and compare against cached seeds 1–2 held-out test reports under `runs/exploratory/population_optimum/` |
 | `scripts/exploratory_lambda_sweep.py` | Exploratory validation-only $\lambda$ sweep for `linear/fixed` on seed 0 (`data/setting2_seed0.pt`, test split untouched) under `runs/exploratory/lambda_sweep/` |
-| `scripts/colab_train.sh` | Run baselines, `--recovery`, or `--evaluate` on Colab and pull `runs/` and `data/` back |
-| `scripts/vast-train.sh` | Run baselines, `--recovery`, or `--evaluate` on Vast.ai via rsync/SSH and pull new files back without overwriting |
+| `scripts/check_part2_math.py` | Part II Stage 0 mathematical, dynamic-grid, LLLA Loewner, Darcy PCG (`256^2` vs `512^2`), and band-measurability verification (`--fast` for quick CI check) |
+| `scripts/pilot_part2.py` | Part II Stage 1 timed pilot (spread survival, `unbiased_mean` stability, timed `128^2` Regime B Darcy step, and Stage 2 GPU-hour budget projection) |
+| `scripts/train_part2.py` | Part II Stage 2 training CLI (`--experiment`, PNO / `--model-family deep_ensemble`, scale-matched $\tilde\lambda$ sweeps, `--multi-seed-from`) writing to `runs/part2/` |
+| `scripts/evaluate_part2.py` | Part II cross-resolution evaluation (`--run`, `--split val\|test`, LLLA, Millard & Stent–Boullé conformal, figures), `--plot-only`, and `--compare` across seeds |
+| `scripts/colab_train.sh` | Run Part I (`--recovery`, `--evaluate`) or Part II (`--part2-check`, `--part2-pilot`, `--part2-train`, `--part2-evaluate`) jobs on Colab and pull `runs/` and `data/` back |
+| `scripts/vast-train.sh` | Run Part I or Part II jobs (same flags as `colab_train.sh`) on Vast.ai via rsync/SSH and pull new files back without overwriting |
 | `scripts/agent_log.py` | Append and read the sequential agent event log |
-| `tests/` | Pytest. Math checks and a short training path |
+| `tests/` | Pytest. Part I math/training/recovery/evaluation/population tests and Part II unit & end-to-end smoke pipeline tests |
 | `data/` | Generated splits (`*.pt`). Rebuild; do not hand-edit |
 | `runs/` | Checkpoints and JSON logs. Local artifacts |
 | `agent/` | Agent communication. Primary notes are `agent/<task_id>.md`. `events.jsonl` is the append-only status log. Both are local |
@@ -33,6 +37,9 @@ uv run pytest
 uv run python scripts/check_math.py
 uv run python scripts/train_baselines.py --smoke
 uv run python scripts/train_recovery.py --smoke
+uv run python scripts/check_part2_math.py
+uv run python scripts/pilot_part2.py --smoke
+uv run python scripts/train_part2.py --experiment poisson_mismatch --smoke
 uv run python scripts/agent_log.py show
 uv run python scripts/agent_log.py append
 ```
@@ -43,17 +50,20 @@ uv run python scripts/agent_log.py append
 
 ## Compute
 
-Run pytest, `scripts/check_math.py`, and `--smoke` on the local machine. Run full training and full checkpoint scoring on a Colab GPU.
+Run pytest, `scripts/check_math.py`, `scripts/check_part2_math.py`, and `--smoke` on the local machine. Run full training, Part II timed GPU pilots, and full checkpoint scoring on a Colab or Vast.ai GPU.
 
-`scripts/colab_train.sh` is the Colab launcher. Arguments pass through to `scripts/train_baselines.py`; `--recovery` switches it to `scripts/train_recovery.py`, and `--evaluate` switches it to `scripts/evaluate_recovery.py`. It uploads this tree (plus the target run for `--evaluate`), runs on the VM, and unpacks new files under `runs/` and `data/` without overwriting local files. `COLAB_GPU` defaults to `T4` (`L4`, `G4`, `A100`, `H100`, or `cpu`). `COLAB_KEEP=1` leaves the session up; otherwise the script stops it.
+`scripts/colab_train.sh` and `scripts/vast-train.sh` share the same mode flags. Arguments pass through to `scripts/train_baselines.py`; `--recovery` switches to `scripts/train_recovery.py`, `--evaluate` switches to `scripts/evaluate_recovery.py`, and the Part II flags `--part2-check`, `--part2-pilot`, `--part2-train`, and `--part2-evaluate` dispatch to `scripts/check_part2_math.py`, `scripts/pilot_part2.py`, `scripts/train_part2.py`, and `scripts/evaluate_part2.py`. Both launchers stage target run inputs for evaluation and pull new files under `runs/` and `data/` back without overwriting local files. `COLAB_GPU` defaults to `T4` (`L4`, `G4`, `A100`, `H100`, or `cpu`). `COLAB_KEEP=1` leaves the Colab session up; otherwise the script stops it.
 
 ```bash
 scripts/colab_train.sh --recovery --seed 1 --all-arms
 scripts/colab_train.sh --evaluate --run runs/section_5_2/seed1/attempt_001
 COLAB_GPU=A100 scripts/colab_train.sh --recovery --all-arms
+scripts/vast-train.sh --part2-pilot
+scripts/vast-train.sh --part2-train --experiment poisson_mismatch --seed 1
+scripts/vast-train.sh --part2-evaluate --run runs/part2/poisson/poisson_mismatch/seed1/attempt_001
 ```
 
-Full scoring with `scripts/evaluate_recovery.py` (`--run`, and `--resume` while checkpoints remain) is a Colab job (`scripts/colab_train.sh --evaluate ...`, where `--device` defaults to `cuda` on GPU). `--fields` and `--compare` read cached results and may run locally.
+Full scoring with `scripts/evaluate_recovery.py` (`--run`, and `--resume` while checkpoints remain) or `scripts/evaluate_part2.py` (`--run`) is a GPU job (`--evaluate` or `--part2-evaluate`, where `--device` defaults to `cuda` on GPU). `--fields`, `--plot-only`, and `--compare` read cached results and may run locally.
 
 ## Working rules
 
