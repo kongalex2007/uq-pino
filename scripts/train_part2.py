@@ -355,7 +355,15 @@ def _build_fit_plan(
                                 f"Group {gkey!r} not found in --multi-seed-from sweep "
                                 f"(available: {sorted(selected_by_group.keys())})."
                             )
-                        lts = (float(selected_by_group[gkey]["lambda_tilde"]),)
+                        own_lt = float(selected_by_group[gkey]["lambda_tilde"])
+                        lt_list = [own_lt]
+                        if experiment == "poisson_mismatch" and rmode != "exact":
+                            exact_key = group_key_for_run(model_family, arm, precond, "exact")
+                            if exact_key in selected_by_group:
+                                exact_lt = float(selected_by_group[exact_key]["lambda_tilde"])
+                                if not any(math.isclose(exact_lt, prev, rel_tol=1e-12, abs_tol=0.0) for prev in lt_list):
+                                    lt_list.append(exact_lt)
+                        lts = tuple(lt_list)
                     else:
                         lts = lambda_tildes
                     for lt in lts:

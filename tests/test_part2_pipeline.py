@@ -718,3 +718,50 @@ def test_edge_of_grid_lambda_selection_and_multi_dir_sweeps(tmp_path: Path) -> N
     assert by_arm["none"] == 0.0
     assert by_arm["sample"] == 1.0
     assert by_arm["finite_mean"] == 1e-4
+
+
+def test_poisson_mismatch_multi_seed_includes_matched_exact_lambda() -> None:
+    """Section 4.3: poisson_mismatch multi-seed replication pairs own lambda* with matched exact lambda*."""
+    import importlib.util
+    from uq_pino.part2_train import group_key_for_run
+
+    spec = importlib.util.spec_from_file_location(
+        "train_part2_mod", Path(__file__).resolve().parents[1] / "scripts" / "train_part2.py"
+    )
+    assert spec is not None and spec.loader is not None
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules["train_part2_mod"] = mod
+    spec.loader.exec_module(mod)
+
+    selected = {
+        group_key_for_run("pno", "sample", "raw", "exact"): {"lambda_tilde": 0.01},
+        group_key_for_run("pno", "sample", "raw", "target_shifted"): {"lambda_tilde": 1e-4},
+        group_key_for_run("pno", "sample", "raw", "fd5"): {"lambda_tilde": 0.01},  # equals exact -> deduped
+        group_key_for_run("pno", "finite_mean", "raw", "exact"): {"lambda_tilde": 1.0},
+        group_key_for_run("pno", "finite_mean", "raw", "target_shifted"): {"lambda_tilde": 1e-4},
+        group_key_for_run("pno", "finite_mean", "raw", "fd5"): {"lambda_tilde": 1e-3},
+    }
+    plan = mod._build_fit_plan(
+        experiment="poisson_mismatch",
+        model_family="pno",
+        arms=("none", "sample", "finite_mean"),
+        preconditioners=("raw",),
+        residual_modes=("exact", "target_shifted", "fd5"),
+        lambda_tildes=(1e-3, 1e-2, 1e-1, 1.0),
+        dropout_mode="none",
+        dropout_p=0.0,
+        latent_mode="band_limited",
+        downsample_mode="spectral",
+        selected_by_group=selected,
+    )
+    by_pair: dict[tuple[str, str], list[float]] = {}
+    for item in plan:
+        by_pair.setdefault((item.arm, item.residual_mode), []).append(item.lambda_tilde)
+
+    assert by_pair[("none", "exact")] == [0.0]
+    assert by_pair[("sample", "exact")] == [0.01]
+    assert by_pair[("sample", "target_shifted")] == [1e-4, 0.01]
+    assert by_pair[("sample", "fd5")] == [0.01]  # deduplicated when own == exact
+    assert by_pair[("finite_mean", "exact")] == [1.0]
+    assert by_pair[("finite_mean", "target_shifted")] == [1e-4, 1.0]
+    assert by_pair[("finite_mean", "fd5")] == [1e-3, 1.0]
