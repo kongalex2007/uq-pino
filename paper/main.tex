@@ -51,8 +51,8 @@
 \large Variance Contraction, Finite-Ensemble Averaging, and Unbiased Corrections in Stochastic Neural Operators}
 
 \author{
-  Alex \\
-  \texttt{uq-pino} Class Project (Part I)
+  Alex Kong \\
+  \texttt{uq-pino} Math 671 Project 3
 }
 
 \date{December 2026}
@@ -61,7 +61,7 @@
 \maketitle
 
 \begin{abstract}
-When a probabilistic neural operator is trained on a linear PDE with unobserved forcing, the conditional mean satisfies the observed equation, but individual realizations do not. We prove that adding a squared PDE residual on individual draws ($c=1$) or on the empirical mean of $M$ draws ($c=1/M$) injects a covariance penalty $c\,\tr(LCL^*)$ that strictly contracts physics-weighted variance at the population optimum under a combined proper energy score and orders optimal variances monotonically in $c$. On a controlled periodic Poisson benchmark with hidden high-frequency forcing ($20\%$ of total $L^2$ solution energy), we evaluate a learned linear Fourier operator and a four-layer latent Fourier neural operator (FNO) across two frozen held-out replication seeds ($400$ test inputs/seed). At our diagnostic physics weight, the linear operator reproduces the linear-Gaussian-class optimum ($-33.97\%$ vs.\ $-33.96\%$ for full-sample physics), while the nonlinear FNO confirms that the mechanism survives shared non-Gaussian parameterization with a small additional contraction ($-34.64\%$ when converged), raising the debiased MSE-to-variance ratio from $1.00$ to $1.37\text{--}1.40$. Two corrections---an $O(M)$ unbiased U-statistic mean residual ($c=0$) and observed-subspace sample physics---preserve hidden variance within $\pm 2\%$ ($\pm 1\%$) on every passing baseline, and observed-subspace physics further reduces spurious FNO variance and observed-mode mean residuals. Finally, single-completion fixed-label FNO training suffers late-epoch memorization collapse ($\approx 99.8\%$ hidden variance loss), whereas per-epoch refreshed labels train to convergence without collapse.
+When a probabilistic neural operator is trained on a linear PDE with conditionally zero-mean unobserved forcing, the conditional mean satisfies the observed equation, but individual solution realizations do not. We prove that penalizing squared PDE residuals on individual draws ($c=1$) or on the empirical mean of $M$ draws ($c=1/M$) injects a covariance penalty $c\,\tr(LCL^*)$ that strictly contracts operator-weighted predictive variance under a combined proper energy score and orders optimal variances monotonically in $c$. On a periodic Poisson benchmark with hidden high-frequency forcing ($20\%$ of solution energy), we test a learned linear Fourier operator and a four-layer latent Fourier neural operator (FNO) across two held-out test seeds. Full-sample physics reduces hidden variance by $34\%$ in both architectures, matching our linear-Gaussian reference and raising the hidden error-to-variance ratio from $1.0$ to $\approx 1.4$ without improving mean accuracy (with a small disclaimer that one fixed-label FNO seed narrowly missed $1$ of $336$ baseline checks at its selected checkpoint, though both pass at step~$250$). Two simple corrections, an $O(M)$ unbiased U-statistic mean residual ($c=0$) and observed-subspace sample physics, preserve hidden variance within $1\text{--}2\%$ of the data-only baseline while improving FNO physical consistency. Finally, training FNOs on a single fixed completion per input leads to late-epoch memorization collapse ($\approx 99.8\%$ variance loss), whereas refreshing hidden completions each epoch trains without collapse.
 \end{abstract}
 
 \input{sections/01_intro}

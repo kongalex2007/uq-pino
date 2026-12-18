@@ -1,4 +1,4 @@
-This is pdfTeX, Version 3.141592653-2.6-1.40.25 (TeX Live 2023/Debian) (preloaded format=pdflatex 2026.12.17)  17 DEC 2026 19:45
+This is pdfTeX, Version 3.141592653-2.6-1.40.25 (TeX Live 2023/Debian) (preloaded format=pdflatex 2026.12.17)  17 DEC 2026 23:45
 entering extended mode
  restricted \write18 enabled.
  %&-line parsing enabled.
@@ -686,13 +686,12 @@ dvips/lm/lm-ec.enc}{/usr/share/texmf/fonts/enc/dvips/lm/lm-mathit.enc}{/usr/sha
 re/texmf/fonts/enc/dvips/lm/lm-rm.enc}{/usr/share/texmf/fonts/enc/dvips/lm/lm-m
 athsy.enc}{/usr/share/texmf/fonts/enc/dvips/lm/lm-mathex.enc}])
 (./sections/02_related.tex [2]) (./sections/03_theory.tex [3]
-<figures/fig1_scalar.pdf, id=214, 487.90953pt x 185.33025pt>
+<figures/fig1_scalar.pdf, id=213, 488.98741pt x 185.33025pt>
 File: figures/fig1_scalar.pdf Graphic file (type pdf)
 <use figures/fig1_scalar.pdf>
 Package pdftex.def Info: figures/fig1_scalar.pdf  used on input line 81.
-(pdftex.def)             Requested size: 469.75502pt x 178.43251pt.
- [4])
-(./sections/04_design.tex [5 <./figures/fig1_scalar.pdf>]
+(pdftex.def)             Requested size: 469.75502pt x 178.04509pt.
+ [4] [5 <./figures/fig1_scalar.pdf>]) (./sections/04_design.tex
 LaTeX Font Info:    Trying to load font information for TS1+lmr on input line 8
 .
 
@@ -700,13 +699,13 @@ LaTeX Font Info:    Trying to load font information for TS1+lmr on input line 8
 File: ts1lmr.fd 2015/05/01 v1.6.1 Font defs for Latin Modern
 ) [6{/usr/share/texmf/fonts/enc/dvips/lm/lm-ts1.enc}] [7]) (./sections/05_resul
 ts.tex [8]
-<figures/fig2_variance_arms.pdf, id=317, 533.16751pt x 208.49895pt>
+<figures/fig2_variance_arms.pdf, id=315, 533.16751pt x 208.49895pt>
 File: figures/fig2_variance_arms.pdf Graphic file (type pdf)
 <use figures/fig2_variance_arms.pdf>
 Package pdftex.def Info: figures/fig2_variance_arms.pdf  used on input line 40.
 
 (pdftex.def)             Requested size: 469.75502pt x 183.70233pt.
-<figures/fig3_spectral_theory.pdf, id=320, 513.82639pt x 199.23332pt>
+<figures/fig3_spectral_theory.pdf, id=318, 513.82639pt x 199.23332pt>
 File: figures/fig3_spectral_theory.pdf Graphic file (type pdf)
 <use figures/fig3_spectral_theory.pdf>
 Package pdftex.def Info: figures/fig3_spectral_theory.pdf  used on input line 5
@@ -716,50 +715,40 @@ Package pdftex.def Info: figures/fig3_spectral_theory.pdf  used on input line 5
 LaTeX Font Info:    External font `lmex10' loaded for size
 (Font)              <14.4> on input line 1.
  [10 <./figures/fig3_spectral_theory.pdf>]
-<figures/fig4_fno_memorization.pdf, id=415, 498.71117pt x 208.57433pt>
+<figures/fig4_fno_memorization.pdf, id=414, 498.71117pt x 208.57433pt>
 File: figures/fig4_fno_memorization.pdf Graphic file (type pdf)
 <use figures/fig4_fno_memorization.pdf>
 Package pdftex.def Info: figures/fig4_fno_memorization.pdf  used on input line 
 13.
 (pdftex.def)             Requested size: 469.75502pt x 196.47043pt.
- [11]
-<figures/fig5_lambda_sweep.pdf, id=424, 513.35713pt x 192.55724pt>
+<figures/fig5_lambda_sweep.pdf, id=418, 513.35713pt x 192.55724pt>
 File: figures/fig5_lambda_sweep.pdf Graphic file (type pdf)
 <use figures/fig5_lambda_sweep.pdf>
-Package pdftex.def Info: figures/fig5_lambda_sweep.pdf  used on input line 34.
+Package pdftex.def Info: figures/fig5_lambda_sweep.pdf  used on input line 30.
 (pdftex.def)             Requested size: 469.75502pt x 176.20575pt.
-) (./sections/07_discussion.tex [12 <./figures/fig4_fno_memorization.pdf>]) [13
- <./figures/fig5_lambda_sweep.pdf>] (./main.bbl) [14]
+) (./sections/07_discussion.tex [11] [12 <./figures/fig4_fno_memorization.pdf>]
+) (./main.bbl [13 <./figures/fig5_lambda_sweep.pdf>]) [14]
 (./sections/appendix.tex [15
 
 ]
-
-LaTeX Warning: `h' float specifier changed to `ht'.
-
 LaTeX Font Info:    Font shape `T1/lmtt/bx/n' in size <9> not available
-(Font)              Font shape `T1/lmtt/b/n' tried instead on input line 113.
-
-LaTeX Warning: `h' float specifier changed to `ht'.
-
-
-LaTeX Warning: `h' float specifier changed to `ht'.
-
+(Font)              Font shape `T1/lmtt/b/n' tried instead on input line 124.
 ) [16] [17] (./main.aux)
  ***********
 LaTeX2e <2023-11-01> patch level 1
 L3 programming layer <2024-01-22>
  ***********
 Package rerunfilecheck Info: File `main.out' has not changed.
-(rerunfilecheck)             Checksum: 10CC0DA1A78DD4EB684899B366A6B419;7573.
+(rerunfilecheck)             Checksum: 5B3D58A59C34DFC6FF0558A7E1CF8489;7475.
  ) 
 Here is how much of TeX's memory you used:
- 17872 strings out of 476106
- 296257 string characters out of 5793932
- 1949975 words of memory out of 5000000
- 39152 multiletter control sequences out of 15000+600000
- 655994 words of font info for 273 fonts, out of 8000000 for 9000
+ 17855 strings out of 476106
+ 296068 string characters out of 5793932
+ 1952975 words of memory out of 5000000
+ 39150 multiletter control sequences out of 15000+600000
+ 655298 words of font info for 266 fonts, out of 8000000 for 9000
  59 hyphenation exceptions out of 8191
- 75i,12n,79p,1750b,579s stack positions out of 10000i,1000n,20000p,200000b,200000s
+ 75i,12n,79p,1637b,585s stack positions out of 10000i,1000n,20000p,200000b,200000s
 </usr/share/texmf/fonts/type1/public/lm/lmbx10.pfb></usr/share/texmf/fonts/ty
 pe1/public/lm/lmbx12.pfb></usr/share/texmf/fonts/type1/public/lm/lmbx9.pfb></us
 r/share/texmf/fonts/type1/public/lm/lmex10.pfb></usr/share/texmf/fonts/type1/pu
@@ -779,10 +768,10 @@ public/lm/lmtk10.pfb></usr/share/texmf/fonts/type1/public/lm/lmtt10.pfb></usr/s
 hare/texmf/fonts/type1/public/lm/lmtt12.pfb></usr/share/texmf/fonts/type1/publi
 c/lm/lmtt9.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/symbo
 ls/msbm10.pfb>
-Output written on main.pdf (17 pages, 758008 bytes).
+Output written on main.pdf (17 pages, 758365 bytes).
 PDF statistics:
  687 PDF objects out of 1000 (max. 8388607)
  511 compressed objects within 6 object streams
- 112 named destinations out of 1000 (max. 500000)
+ 111 named destinations out of 1000 (max. 500000)
  51418 words of extra memory for PDF output out of 51595 (max. 10000000)
 
