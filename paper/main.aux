@@ -11,17 +11,22 @@
 \citation{li2021fno,kovachki2023neural}
 \citation{raissi2019physics}
 \citation{li2024pino}
+\citation{zhu2019physics}
+\citation{yang2019adversarial}
+\citation{bastek2025physicsinformed}
+\citation{yang2021bpinns,psaros2023uncertainty}
 \@writefile{toc}{\contentsline {section}{\numberline {2}Related Work}{2}{section.2}\protected@file@percent }
 \newlabel{sec:related}{{2}{2}{Related Work}{section.2}{}}
 \newlabel{sec:related@cref}{{[section][2][]2}{[1][2][]2}}
 \@writefile{toc}{\contentsline {paragraph}{Neural operators and physics-informed training.}{2}{section*.1}\protected@file@percent }
 \citation{gneiting2007strictly}
 \citation{szekely2013energy}
+\citation{lyons2013distance}
 \citation{bulte2025probabilistic}
-\citation{yang2021bpinns,psaros2023uncertainty}
+\citation{hoeffding1948class}
 \citation{gneiting2007strictly,szekely2013energy}
-\@writefile{toc}{\contentsline {paragraph}{Probabilistic neural operators and proper scoring rules.}{3}{section*.2}\protected@file@percent }
-\@writefile{toc}{\contentsline {paragraph}{Uncertainty quantification in physics-informed learning.}{3}{section*.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Probabilistic surrogates, generative models, and physics constraints.}{3}{section*.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Proper scoring rules and unbiased estimators.}{3}{section*.3}\protected@file@percent }
 \@writefile{toc}{\contentsline {section}{\numberline {3}Theory: Variance Contraction Under Stochastic Physics Losses}{3}{section.3}\protected@file@percent }
 \newlabel{sec:theory}{{3}{3}{Theory: Variance Contraction Under Stochastic Physics Losses}{section.3}{}}
 \newlabel{sec:theory@cref}{{[section][3][]3}{[1][3][]3}}
@@ -30,97 +35,102 @@
 \newlabel{eq:prop2a@cref}{{[equation][2][]2}{[1][3][]3}}
 \newlabel{eq:unbiased}{{3}{3}{Variance penalty in stochastic physics losses}{equation.3.3}{}}
 \newlabel{eq:unbiased@cref}{{[equation][3][]3}{[1][3][]3}}
-\citation{bulte2025probabilistic}
-\@writefile{toc}{\contentsline {subsection}{\numberline {3.2}Strict Local and Global Contraction Under the Combined Energy Score}{4}{subsection.3.2}\protected@file@percent }
-\newlabel{eq:combined_es}{{5}{4}{Strict Local and Global Contraction Under the Combined Energy Score}{equation.3.5}{}}
+\citation{lyons2013distance,bulte2025probabilistic}
+\@writefile{toc}{\contentsline {subsection}{\numberline {3.2}Local and Global Contraction Under the Combined Energy Score}{4}{subsection.3.2}\protected@file@percent }
+\newlabel{eq:combined_es}{{5}{4}{Local and Global Contraction Under the Combined Energy Score}{equation.3.5}{}}
 \newlabel{eq:combined_es@cref}{{[equation][5][]5}{[1][4][]4}}
-\newlabel{eq:Jc}{{6}{4}{Strict Local and Global Contraction Under the Combined Energy Score}{equation.3.6}{}}
+\newlabel{eq:Jc}{{6}{4}{Local and Global Contraction Under the Combined Energy Score}{equation.3.6}{}}
 \newlabel{eq:Jc@cref}{{[equation][6][]6}{[1][4][]4}}
 \newlabel{eq:cor2b1}{{7}{4}{Strict contraction at the population optimum}{equation.3.7}{}}
 \newlabel{eq:cor2b1@cref}{{[equation][7][]7}{[1][4][]4}}
-\newlabel{eq:ordering}{{8}{4}{Strict Local and Global Contraction Under the Combined Energy Score}{equation.3.8}{}}
+\newlabel{eq:ordering}{{8}{4}{Local and Global Contraction Under the Combined Energy Score}{equation.3.8}{}}
 \newlabel{eq:ordering@cref}{{[equation][8][]8}{[1][4][]4}}
 \@writefile{toc}{\contentsline {paragraph}{One-coordinate scalar check.}{4}{section*.4}\protected@file@percent }
-\@writefile{lof}{\contentsline {figure}{\numberline {1}{\ignorespaces \textbf  {One-coordinate Gaussian scalar check.} (a)~Shifted objective $J_c(\sigma )-J_c(\sigma _c^*)$ and minimizers (dots) for $c \in \{0, 1/16, 1/4, 1\}$. (b)~Optimal variance $(\sigma _c^*)^2$ as a function of $c$, illustrating strict contraction and monotonic ordering.}}{5}{figure.caption.5}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {1}{\ignorespaces \textbf  {One-coordinate Gaussian scalar check.} (a)~Shifted objective $J_c(\sigma )-J_c(\sigma _c^*)$ and minimizers (dots) for $c \in \{0, 1/16, 1/4, 1\}$. (b)~Optimal variance $(\sigma _c^*)^2$ as a function of $c$, illustrating contraction and monotonic ordering.}}{5}{figure.caption.5}\protected@file@percent }
 \providecommand*\caption@xref[2]{\@setref\relax\@undefined{#1}}
-\newlabel{fig:scalar}{{1}{5}{\textbf {One-coordinate Gaussian scalar check.} (a)~Shifted objective $J_c(\sigma )-J_c(\sigma _c^*)$ and minimizers (dots) for $c \in \{0, 1/16, 1/4, 1\}$. (b)~Optimal variance $(\sigma _c^*)^2$ as a function of $c$, illustrating strict contraction and monotonic ordering}{figure.caption.5}{}}
+\newlabel{fig:scalar}{{1}{5}{\textbf {One-coordinate Gaussian scalar check.} (a)~Shifted objective $J_c(\sigma )-J_c(\sigma _c^*)$ and minimizers (dots) for $c \in \{0, 1/16, 1/4, 1\}$. (b)~Optimal variance $(\sigma _c^*)^2$ as a function of $c$, illustrating contraction and monotonic ordering}{figure.caption.5}{}}
 \newlabel{fig:scalar@cref}{{[figure][1][]1}{[1][4][]5}}
-\@writefile{toc}{\contentsline {subsection}{\numberline {3.3}Exact 336-Mode Population Optimum for Setting 2}{5}{subsection.3.3}\protected@file@percent }
-\newlabel{sec:pop_opt}{{3.3}{5}{Exact 336-Mode Population Optimum for Setting 2}{subsection.3.3}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {3.3}Linear-Gaussian-Class Population Optimum for Setting 2}{5}{subsection.3.3}\protected@file@percent }
+\newlabel{sec:pop_opt}{{3.3}{5}{Linear-Gaussian-Class Population Optimum for Setting 2}{subsection.3.3}{}}
 \newlabel{sec:pop_opt@cref}{{[subsection][3][3]3.3}{[1][4][]5}}
-\newlabel{eq:laplace}{{10}{5}{Exact 336-Mode Population Optimum for Setting 2}{equation.3.10}{}}
+\newlabel{eq:laplace}{{10}{5}{Linear-Gaussian-Class Population Optimum for Setting 2}{equation.3.10}{}}
 \newlabel{eq:laplace@cref}{{[equation][10][]10}{[1][5][]5}}
-\@writefile{toc}{\contentsline {paragraph}{Why higher frequencies contract more.}{5}{section*.6}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Spectral selectivity and scale invariance.}{5}{section*.6}\protected@file@percent }
 \@writefile{toc}{\contentsline {section}{\numberline {4}Experimental Design and Frozen Protocol}{6}{section.4}\protected@file@percent }
 \newlabel{sec:design}{{4}{6}{Experimental Design and Frozen Protocol}{section.4}{}}
-\newlabel{sec:design@cref}{{[section][4][]4}{[1][5][]6}}
+\newlabel{sec:design@cref}{{[section][4][]4}{[1][6][]6}}
 \@writefile{toc}{\contentsline {subsection}{\numberline {4.1}Setting 2: Hidden-Forcing Periodic Poisson}{6}{subsection.4.1}\protected@file@percent }
 \@writefile{toc}{\contentsline {subsection}{\numberline {4.2}Architectures and Matched Training Objective}{6}{subsection.4.2}\protected@file@percent }
 \@writefile{toc}{\contentsline {paragraph}{Model A: Learned linear Fourier operator.}{6}{section*.7}\protected@file@percent }
 \@writefile{toc}{\contentsline {paragraph}{Model B: Four-layer latent FNO.}{6}{section*.8}\protected@file@percent }
-\@writefile{toc}{\contentsline {paragraph}{Combined energy score and six paired physics arms.}{6}{section*.9}\protected@file@percent }
 \citation{loshchilov2019adamw}
-\@writefile{lot}{\contentsline {table}{\numberline {1}{\ignorespaces \textbf  {Six matched physics arms.} $R_i = LU_i - f_{\mathrm  {obs}}$ for independent draws at a fixed input, $\bar  {R} = M^{-1}\DOTSB \sum@ \slimits@ _{i=1}^M R_i$, and $\hat  {v}_R$ is the unbiased sample variance ($M-1$ denominator). All arms use $D=16$ draws in the energy score and the same frozen weight $\lambda _{\mathrm  {orig}}$ (never rescaled by $M$).}}{7}{table.caption.10}\protected@file@percent }
-\newlabel{tab:arms}{{1}{7}{\textbf {Six matched physics arms.} $R_i = LU_i - f_{\obs }$ for independent draws at a fixed input, $\bar {R} = M^{-1}\sum _{i=1}^M R_i$, and $\hat {v}_R$ is the unbiased sample variance ($M-1$ denominator). All arms use $D=16$ draws in the energy score and the same frozen weight $\lambda _{\mathrm {orig}}$ (never rescaled by $M$)}{table.caption.10}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {1}{\ignorespaces \textbf  {Six matched physics arms.} $R_i = LU_i - f_{\mathrm  {obs}}$ for $D=16$ independent draws at a fixed input, $\bar  {R}_M = M^{-1}\DOTSB \sum@ \slimits@ _{i=1}^M R_i$ for ensemble size $M$, and $\hat  {v}_R$ is the unbiased sample variance ($15$ denominator). All physics arms use the same frozen weight $\lambda _{\mathrm  {orig}}$ (never rescaled by $M$).}}{7}{table.caption.10}\protected@file@percent }
+\newlabel{tab:arms}{{1}{7}{\textbf {Six matched physics arms.} $R_i = LU_i - f_{\obs }$ for $D=16$ independent draws at a fixed input, $\bar {R}_M = M^{-1}\sum _{i=1}^M R_i$ for ensemble size $M$, and $\hat {v}_R$ is the unbiased sample variance ($15$ denominator). All physics arms use the same frozen weight $\lambda _{\mathrm {orig}}$ (never rescaled by $M$)}{table.caption.10}{}}
 \newlabel{tab:arms@cref}{{[table][1][]1}{[1][7][]7}}
-\@writefile{toc}{\contentsline {subsection}{\numberline {4.3}Label Policies, Development Pilot, and Frozen Replication Protocol}{7}{subsection.4.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Combined energy score and six paired physics arms.}{7}{section*.9}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.3}Label Policies, Diagnostic Weight, and Frozen Replication Protocol}{7}{subsection.4.3}\protected@file@percent }
 \@writefile{toc}{\contentsline {paragraph}{Fixed vs.\ refreshed training labels.}{7}{section*.11}\protected@file@percent }
-\@writefile{toc}{\contentsline {paragraph}{Seed-0 development and weight freeze.}{7}{section*.12}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Seed-0 development and diagnostic weight freeze.}{7}{section*.12}\protected@file@percent }
 \@writefile{toc}{\contentsline {paragraph}{Frozen replication protocol (seeds 1 and 2).}{7}{section*.13}\protected@file@percent }
-\@writefile{toc}{\contentsline {paragraph}{Recovery gates and pre-registered equivalence rules.}{7}{section*.14}\protected@file@percent }
-\@writefile{lot}{\contentsline {table}{\numberline {2}{\ignorespaces \textbf  {Confirmatory held-out test relative hidden variance change $\Delta _{\mathcal  {H}}$ vs.\ \texttt  {none}} (mean $\pm $ sample SD across replication seeds $1\text  {--}2$, $400$ test inputs/seed), alongside the exact Setting~2 linear population optimum $J_c$. $^*$Only seed~1 is primary-eligible for \texttt  {fno/fixed/best}; seed~2 missed $1/336$ baseline modes at step~375 ($|\log V|=0.4028>0.40$). Both seeds pass $0/336$ at the pre-registered common checkpoint \texttt  {step\_000250}.}}{8}{table.caption.15}\protected@file@percent }
-\newlabel{tab:heldout_main}{{2}{8}{\textbf {Confirmatory held-out test relative hidden variance change $\Delta _{\calH }$ vs.\ \texttt {none}} (mean $\pm $ sample SD across replication seeds $1\text {--}2$, $400$ test inputs/seed), alongside the exact Setting~2 linear population optimum $J_c$. $^*$Only seed~1 is primary-eligible for \texttt {fno/fixed/best}; seed~2 missed $1/336$ baseline modes at step~375 ($|\log V|=0.4028>0.40$). Both seeds pass $0/336$ at the pre-registered common checkpoint \texttt {step\_000250}}{table.caption.15}{}}
-\newlabel{tab:heldout_main@cref}{{[table][2][]2}{[1][8][]8}}
+\@writefile{toc}{\contentsline {paragraph}{Metrics, recovery gates, and equivalence rules.}{7}{section*.14}\protected@file@percent }
 \@writefile{toc}{\contentsline {section}{\numberline {5}Confirmatory Held-Out Results (Seeds 1--2)}{8}{section.5}\protected@file@percent }
 \newlabel{sec:results}{{5}{8}{Confirmatory Held-Out Results (Seeds 1--2)}{section.5}{}}
 \newlabel{sec:results@cref}{{[section][5][]5}{[1][8][]8}}
-\@writefile{toc}{\contentsline {subsection}{\numberline {5.1}Variance Suppression, Ordering, and Quantitative Match to Exact Theory}{8}{subsection.5.1}\protected@file@percent }
-\@writefile{lof}{\contentsline {figure}{\numberline {2}{\ignorespaces \textbf  {Held-out test normalized physics-weighted variance by arm (2-seed mean).} Solid bars show hidden-band variance $T_{\mathcal  {H}}/T_*$; hatched caps show spurious complement variance $T_{\mathcal  {H}^c}/T_*$ (zero by construction on the linear operator). Horizontal ticks mark the exact Setting~2 linear population optimum $J_c$, and open/filled dots show seeds~1 and~2 individually. Every architecture obeys the predicted ordering $T_{\mathrm  {sample}} < T_{\mathrm  {mean},4} < T_{\mathrm  {mean},16} < T_{\mathrm  {unbiased}}$, while both controls preserve oracle hidden variance.}}{9}{figure.caption.16}\protected@file@percent }
-\newlabel{fig:variance_arms}{{2}{9}{\textbf {Held-out test normalized physics-weighted variance by arm (2-seed mean).} Solid bars show hidden-band variance $T_{\calH }/T_*$; hatched caps show spurious complement variance $T_{\calHc }/T_*$ (zero by construction on the linear operator). Horizontal ticks mark the exact Setting~2 linear population optimum $J_c$, and open/filled dots show seeds~1 and~2 individually. Every architecture obeys the predicted ordering $T_{\mathrm {sample}} < T_{\mathrm {mean},4} < T_{\mathrm {mean},16} < T_{\mathrm {unbiased}}$, while both controls preserve oracle hidden variance}{figure.caption.16}{}}
-\newlabel{fig:variance_arms@cref}{{[figure][2][]2}{[1][8][]9}}
-\@writefile{toc}{\contentsline {subsection}{\numberline {5.2}Spectral Selectivity and 336-Mode Agreement With Theory}{9}{subsection.5.2}\protected@file@percent }
-\@writefile{toc}{\contentsline {subsection}{\numberline {5.3}Overconfidence, Control Equivalence, and FNO Side Benefits}{9}{subsection.5.3}\protected@file@percent }
-\@writefile{toc}{\contentsline {paragraph}{Suppression causes overconfidence.}{9}{section*.18}\protected@file@percent }
-\@writefile{toc}{\contentsline {paragraph}{Both corrections achieve strict equivalence and improve FNO physics.}{9}{section*.19}\protected@file@percent }
-\@writefile{lof}{\contentsline {figure}{\numberline {3}{\ignorespaces \textbf  {Spectral selectivity and 336-mode match to exact population theory (held-out test, seeds 1--2 mean, \texttt  {full\_sample}).} (a)~Per-shell mean variance ratios $V_k/V_k^*$ across shells $9\text  {--}15$ deepen monotonically with frequency. (b)~All $336$ independent hidden modes plotted against the exact population optimum $v_k^*/V_k^*$: both the linear operator and converged refreshed-label FNO hug the identity line ($\mathrm  {MAE}=0.012$, $r\ge 0.986$).}}{10}{figure.caption.17}\protected@file@percent }
-\newlabel{fig:spectral}{{3}{10}{\textbf {Spectral selectivity and 336-mode match to exact population theory (held-out test, seeds 1--2 mean, \texttt {full\_sample}).} (a)~Per-shell mean variance ratios $V_k/V_k^*$ across shells $9\text {--}15$ deepen monotonically with frequency. (b)~All $336$ independent hidden modes plotted against the exact population optimum $v_k^*/V_k^*$: both the linear operator and converged refreshed-label FNO hug the identity line ($\mathrm {MAE}=0.012$, $r\ge 0.986$)}{figure.caption.17}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.1}Linear Consistency Check, Nonlinear FNO Test, and Variance Ordering}{8}{subsection.5.1}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {2}{\ignorespaces \textbf  {Confirmatory held-out test relative hidden variance change $\Delta _{\mathcal  {H}}$ vs.\ data-only baseline} (2-seed mean; per-seed values with 95\% CIs in \cref  {tab:per_seed}, $400$ test inputs/seed), alongside the linear-Gaussian-class optimum $J_c$. $^*$Only seed~1 is primary-eligible for selected fixed-label FNO; seed~2 missed $1/336$ baseline modes at step~375 ($|\log V|=0.4028>0.40$). Both seeds pass $0/336$ at common step~250.}}{9}{table.caption.15}\protected@file@percent }
+\newlabel{tab:heldout_main}{{2}{9}{\textbf {Confirmatory held-out test relative hidden variance change $\Delta _{\calH }$ vs.\ data-only baseline} (2-seed mean; per-seed values with 95\% CIs in \cref {tab:per_seed}, $400$ test inputs/seed), alongside the linear-Gaussian-class optimum $J_c$. $^*$Only seed~1 is primary-eligible for selected fixed-label FNO; seed~2 missed $1/336$ baseline modes at step~375 ($|\log V|=0.4028>0.40$). Both seeds pass $0/336$ at common step~250}{table.caption.15}{}}
+\newlabel{tab:heldout_main@cref}{{[table][2][]2}{[1][9][]9}}
+\@writefile{lof}{\contentsline {figure}{\numberline {2}{\ignorespaces \textbf  {Held-out test normalized physics-weighted variance by arm (2-seed mean).} Panels show (a)~selected fixed-label linear operator, (b)~common-pass step-250 fixed-label FNO, and (c)~selected refreshed-label FNO. Solid bars show hidden-band variance $T_{\mathcal  {H}}/T_*$; hatched caps show spurious complement variance $T_{\mathcal  {H}^c}/T_*$ (zero by construction on the linear operator). Gold diamonds mark the linear-Gaussian-class optimum $J_c$, and open/filled dots mark seeds~1 and~2 individually.}}{9}{figure.caption.16}\protected@file@percent }
+\newlabel{fig:variance_arms}{{2}{9}{\textbf {Held-out test normalized physics-weighted variance by arm (2-seed mean).} Panels show (a)~selected fixed-label linear operator, (b)~common-pass step-250 fixed-label FNO, and (c)~selected refreshed-label FNO. Solid bars show hidden-band variance $T_{\calH }/T_*$; hatched caps show spurious complement variance $T_{\calHc }/T_*$ (zero by construction on the linear operator). Gold diamonds mark the linear-Gaussian-class optimum $J_c$, and open/filled dots mark seeds~1 and~2 individually}{figure.caption.16}{}}
+\newlabel{fig:variance_arms@cref}{{[figure][2][]2}{[1][9][]9}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.2}Spectral Selectivity Across All 336 Hidden Modes}{9}{subsection.5.2}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {3}{\ignorespaces \textbf  {Spectral selectivity across all 336 hidden modes (held-out test, 2-seed mean, full-sample physics).} (a)~Per-shell mean variance ratios $V_k/V_k^*$ deepen monotonically across shells $9\text  {--}15$. (b)~All $336$ independent hidden modes plotted against the linear-Gaussian-class optimum $v_k^*/V_k^*$: both linear policies ($\mathrm  {MAE}=0.007\text  {--}0.012$, $r\ge 0.986$) and converged refreshed-label FNO ($\mathrm  {MAE}=0.012$, $r=0.995$) align closely with the identity line, while early-stopped fixed-label FNO (step~$250$) shows wider early-training scatter ($\mathrm  {MAE}=0.039$, $r=0.870$).}}{10}{figure.caption.17}\protected@file@percent }
+\newlabel{fig:spectral}{{3}{10}{\textbf {Spectral selectivity across all 336 hidden modes (held-out test, 2-seed mean, full-sample physics).} (a)~Per-shell mean variance ratios $V_k/V_k^*$ deepen monotonically across shells $9\text {--}15$. (b)~All $336$ independent hidden modes plotted against the linear-Gaussian-class optimum $v_k^*/V_k^*$: both linear policies ($\mathrm {MAE}=0.007\text {--}0.012$, $r\ge 0.986$) and converged refreshed-label FNO ($\mathrm {MAE}=0.012$, $r=0.995$) align closely with the identity line, while early-stopped fixed-label FNO (step~$250$) shows wider early-training scatter ($\mathrm {MAE}=0.039$, $r=0.870$)}{figure.caption.17}{}}
 \newlabel{fig:spectral@cref}{{[figure][3][]3}{[1][9][]10}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.3}Overconfidence, Control Equivalence, and FNO Side Benefits}{10}{subsection.5.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Suppression causes overconfidence without lowering irreducible error.}{10}{section*.18}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Both corrections achieve equivalence and improve FNO physics.}{10}{section*.19}\protected@file@percent }
 \@writefile{toc}{\contentsline {section}{\numberline {6}Nonlinear Memorization Dynamics and Exploratory $\lambda $-Scaling}{10}{section.6}\protected@file@percent }
-\newlabel{sec:dynamics}{{6}{10}{Nonlinear Memorization Dynamics and Exploratory $\lambda $-Scaling}{section.6}{}}
+\newlabel{sec:dynamics}{{6}{10}{Nonlinear Memorization Dynamics and Exploratory \texorpdfstring {$\lambda $}{lambda}-Scaling}{section.6}{}}
 \newlabel{sec:dynamics@cref}{{[section][6][]6}{[1][10][]10}}
 \@writefile{toc}{\contentsline {subsection}{\numberline {6.1}Fixed-Label Memorization vs.\ Refreshed-Label Convergence in Latent FNOs}{10}{subsection.6.1}\protected@file@percent }
 \newlabel{sec:memorization}{{6.1}{10}{Fixed-Label Memorization vs.\ Refreshed-Label Convergence in Latent FNOs}{subsection.6.1}{}}
 \newlabel{sec:memorization@cref}{{[subsection][1][6]6.1}{[1][10][]10}}
-\@writefile{toc}{\contentsline {subsection}{\numberline {6.2}Exploratory $\lambda $-Sweep: Universal Collapse and High-$\lambda $ Control Stability}{10}{subsection.6.2}\protected@file@percent }
-\newlabel{sec:lambda_sweep}{{6.2}{10}{Exploratory $\lambda $-Sweep: Universal Collapse and High-$\lambda $ Control Stability}{subsection.6.2}{}}
-\newlabel{sec:lambda_sweep@cref}{{[subsection][2][6]6.2}{[1][10][]10}}
-\@writefile{lot}{\contentsline {table}{\numberline {3}{\ignorespaces \textbf  {Overconfidence under biased physics (top) and FNO control side benefits (bottom)} on held-out test (seeds 1--2). Top: 2-seed mean hidden $L^2$ variance ratio $R_{L^2}$ and debiased error-to-spread ratio $\mathrm  {E/S}$ (oracle $=1$). Bottom: per-seed spurious variance $T_{\mathcal  {H}^c}/T_*$, observed-mode mean residual, and paired change in combined energy score $\Delta \mathrm  {ES}$ relative to \texttt  {none} ($^*$95\% paired CI strictly $<0$).}}{11}{table.caption.20}\protected@file@percent }
-\newlabel{tab:calibration}{{3}{11}{\textbf {Overconfidence under biased physics (top) and FNO control side benefits (bottom)} on held-out test (seeds 1--2). Top: 2-seed mean hidden $L^2$ variance ratio $R_{L^2}$ and debiased error-to-spread ratio $\mathrm {E/S}$ (oracle $=1$). Bottom: per-seed spurious variance $T_{\calHc }/T_*$, observed-mode mean residual, and paired change in combined energy score $\Delta \mathrm {ES}$ relative to \texttt {none} ($^*$95\% paired CI strictly $<0$)}{table.caption.20}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {3}{\ignorespaces \textbf  {Overconfidence under biased physics (top) and FNO control side benefits (bottom)} on held-out test (seeds 1--2). Top: 2-seed mean debiased hidden variance ratio $\mathrm  {E/S}$ (oracle $=1$; $\mathrm  {RMSE}/\mathrm  {spread}=\sqrt  {\mathrm  {E/S}}$) and debiased squared conditional mean error $\mathbb  {E}\left \lVert m_Q - m_* \right \rVert _{L^2}^2$ (irreducible hidden variance $=0.201$). Bottom: per-seed changes vs.\ data-only on passing FNO baselines ($^\dagger $seed~2 selected fixed-label FNO is gated inconclusive and excluded; $^*$95\% paired CI $<0$).}}{11}{table.caption.20}\protected@file@percent }
+\newlabel{tab:calibration}{{3}{11}{\textbf {Overconfidence under biased physics (top) and FNO control side benefits (bottom)} on held-out test (seeds 1--2). Top: 2-seed mean debiased hidden variance ratio $\mathrm {E/S}$ (oracle $=1$; $\mathrm {RMSE}/\mathrm {spread}=\sqrt {\mathrm {E/S}}$) and debiased squared conditional mean error $\E \norm {m_Q - m_*}_{L^2}^2$ (irreducible hidden variance $=0.201$). Bottom: per-seed changes vs.\ data-only on passing FNO baselines ($^\dagger $seed~2 selected fixed-label FNO is gated inconclusive and excluded; $^*$95\% paired CI $<0$)}{table.caption.20}{}}
 \newlabel{tab:calibration@cref}{{[table][3][]3}{[1][10][]11}}
-\@writefile{toc}{\contentsline {section}{\numberline {7}Discussion, Limitations, and Conclusion}{11}{section.7}\protected@file@percent }
-\newlabel{sec:discussion}{{7}{11}{Discussion, Limitations, and Conclusion}{section.7}{}}
-\newlabel{sec:discussion@cref}{{[section][7][]7}{[1][11][]11}}
-\@writefile{toc}{\contentsline {paragraph}{Choosing between the two bias-removing corrections.}{11}{section*.23}\protected@file@percent }
-\@writefile{lof}{\contentsline {figure}{\numberline {4}{\ignorespaces \textbf  {Fixed-label memorization collapse vs.\ refreshed-label variance retention in latent FNOs (held-out test, 2-seed mean, log scale).} (a)~With a single stored completion per training input, every fixed-label FNO arm collapses by epoch~40 ($T_{\mathcal  {H}}/T_* \approx 0.0018$, $\approx 99.8\%$ loss). (b)~Refreshing hidden completions per epoch eliminates memorization while preserving the exact physics-induced ordering through epoch~40.}}{12}{figure.caption.21}\protected@file@percent }
-\newlabel{fig:memorization}{{4}{12}{\textbf {Fixed-label memorization collapse vs.\ refreshed-label variance retention in latent FNOs (held-out test, 2-seed mean, log scale).} (a)~With a single stored completion per training input, every fixed-label FNO arm collapses by epoch~40 ($T_{\calH }/T_* \approx 0.0018$, $\approx 99.8\%$ loss). (b)~Refreshing hidden completions per epoch eliminates memorization while preserving the exact physics-induced ordering through epoch~40}{figure.caption.21}{}}
-\newlabel{fig:memorization@cref}{{[figure][4][]4}{[1][10][]12}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {6.2}Exploratory $\lambda $-Sweep: Dose--Response Collapse and High-$\lambda $ Control Stability}{11}{subsection.6.2}\protected@file@percent }
+\newlabel{sec:lambda_sweep}{{6.2}{11}{Exploratory \texorpdfstring {$\lambda $}{lambda}-Sweep: Dose--Response Collapse and High-\texorpdfstring {$\lambda $}{lambda} Control Stability}{subsection.6.2}{}}
+\newlabel{sec:lambda_sweep@cref}{{[subsection][2][6]6.2}{[1][11][]11}}
+\@writefile{lof}{\contentsline {figure}{\numberline {4}{\ignorespaces \textbf  {Fixed-label memorization collapse vs.\ refreshed-label variance retention in latent FNOs (held-out test, 2-seed mean, log scale).} (a)~With one stored completion per training input, all six fixed-label FNO arms collapse by epoch~40 ($T_{\mathcal  {H}}/T_* \approx 0.0018$, $\approx 99.8\%$ loss). (b)~Refreshing hidden completions per epoch eliminates memorization while preserving the physics-induced ordering through epoch~40.}}{12}{figure.caption.21}\protected@file@percent }
+\newlabel{fig:memorization}{{4}{12}{\textbf {Fixed-label memorization collapse vs.\ refreshed-label variance retention in latent FNOs (held-out test, 2-seed mean, log scale).} (a)~With one stored completion per training input, all six fixed-label FNO arms collapse by epoch~40 ($T_{\calH }/T_* \approx 0.0018$, $\approx 99.8\%$ loss). (b)~Refreshing hidden completions per epoch eliminates memorization while preserving the physics-induced ordering through epoch~40}{figure.caption.21}{}}
+\newlabel{fig:memorization@cref}{{[figure][4][]4}{[1][11][]12}}
+\@writefile{toc}{\contentsline {section}{\numberline {7}Discussion, Limitations, and Conclusion}{12}{section.7}\protected@file@percent }
+\newlabel{sec:discussion}{{7}{12}{Discussion, Limitations, and Conclusion}{section.7}{}}
+\newlabel{sec:discussion@cref}{{[section][7][]7}{[1][12][]12}}
+\@writefile{toc}{\contentsline {paragraph}{Choosing between the two bias-removing corrections.}{12}{section*.23}\protected@file@percent }
 \@writefile{toc}{\contentsline {paragraph}{Limitations.}{12}{section*.24}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {5}{\ignorespaces \textbf  {Exploratory $\lambda $-sweep on seed-0 validation (fixed-label linear operator, outside frozen protocol).} (a)~At fixed seed-0 $\sigma _u$, all $21$ biased fits across $c \in \{1, 1/4, 1/16\}$ and $\kappa _{\mathrm  {full}} \in [0.05, 3.00]$ collapse onto the linear-Gaussian-class curve $T_{\mathcal  {H}}^*(\kappa _{\mathrm  {eff}})/T_*$ ($\max \text  { diff}=0.0026$). (b)~Both corrections remain flat ($\le +0.065\%$ drift at $10\times \lambda $) with bounded batch gradient norms below full-sample physics.}}{13}{figure.caption.22}\protected@file@percent }
+\newlabel{fig:lambda_sweep}{{5}{13}{\textbf {Exploratory $\lambda $-sweep on seed-0 validation (fixed-label linear operator, outside frozen protocol).} (a)~At fixed seed-0 $\sigma _u$, all $21$ biased fits across $c \in \{1, 1/4, 1/16\}$ and $\kappa _{\mathrm {full}} \in [0.05, 3.00]$ collapse onto the linear-Gaussian-class curve $T_{\calH }^*(\kappa _{\mathrm {eff}})/T_*$ ($\max \text { diff}=0.0026$). (b)~Both corrections remain flat ($\le +0.065\%$ drift at $10\times \lambda $) with bounded batch gradient norms below full-sample physics}{figure.caption.22}{}}
+\newlabel{fig:lambda_sweep@cref}{{[figure][5][]5}{[1][12][]13}}
+\@writefile{toc}{\contentsline {paragraph}{Conclusion.}{13}{section*.25}\protected@file@percent }
 \bibstyle{plainnat}
 \bibdata{refs}
-\bibcite{bulte2025probabilistic}{{1}{2025}{{B{\"u}lte et~al.}}{{B{\"u}lte, Scholl, and Kutyniok}}}
-\bibcite{gneiting2007strictly}{{2}{2007}{{Gneiting and Raftery}}{{}}}
-\bibcite{kovachki2023neural}{{3}{2023}{{Kovachki et~al.}}{{Kovachki, Li, Liu, Azizzadenesheli, Bhattacharya, Stuart, and Anandkumar}}}
-\bibcite{li2021fno}{{4}{2021}{{Li et~al.}}{{Li, Kovachki, Azizzadenesheli, Liu, Bhattacharya, Stuart, and Anandkumar}}}
-\bibcite{li2024pino}{{5}{2024}{{Li et~al.}}{{Li, Zheng, Kovachki, Jin, Chen, Liu, Azizzadenesheli, and Anandkumar}}}
-\bibcite{loshchilov2019adamw}{{6}{2019}{{Loshchilov and Hutter}}{{}}}
-\bibcite{psaros2023uncertainty}{{7}{2023}{{Psaros et~al.}}{{Psaros, Meng, Zou, Guo, and Karniadakis}}}
-\bibcite{raissi2019physics}{{8}{2019}{{Raissi et~al.}}{{Raissi, Perdikaris, and Karniadakis}}}
-\@writefile{lof}{\contentsline {figure}{\numberline {5}{\ignorespaces \textbf  {Exploratory $\lambda $-sweep on seed-0 validation (\texttt  {linear/fixed}, outside frozen protocol).} (a)~All $21$ biased fits across $c \in \{1, 1/4, 1/16\}$ and $\kappa _{\mathrm  {full}} \in [0.05, 3.00]$ collapse onto the exact universal curve $T_{\mathcal  {H}}^*(\kappa _{\mathrm  {eff}})/T_*$ ($\max \text  { diff}=0.0026$). (b)~Both bias-removing controls remain flat ($\le +0.065\%$ drift at $10\times \lambda $) with bounded batch gradient norms below \texttt  {full\_sample}.}}{13}{figure.caption.22}\protected@file@percent }
-\newlabel{fig:lambda_sweep}{{5}{13}{\textbf {Exploratory $\lambda $-sweep on seed-0 validation (\texttt {linear/fixed}, outside frozen protocol).} (a)~All $21$ biased fits across $c \in \{1, 1/4, 1/16\}$ and $\kappa _{\mathrm {full}} \in [0.05, 3.00]$ collapse onto the exact universal curve $T_{\calH }^*(\kappa _{\mathrm {eff}})/T_*$ ($\max \text { diff}=0.0026$). (b)~Both bias-removing controls remain flat ($\le +0.065\%$ drift at $10\times \lambda $) with bounded batch gradient norms below \texttt {full\_sample}}{figure.caption.22}{}}
-\newlabel{fig:lambda_sweep@cref}{{[figure][5][]5}{[1][11][]13}}
-\@writefile{toc}{\contentsline {paragraph}{Conclusion.}{13}{section*.25}\protected@file@percent }
-\bibcite{szekely2013energy}{{9}{2013}{{Sz{\'e}kely and Rizzo}}{{}}}
-\bibcite{yang2021bpinns}{{10}{2021}{{Yang et~al.}}{{Yang, Meng, and Karniadakis}}}
+\bibcite{bastek2025physicsinformed}{{1}{2025}{{Bastek et~al.}}{{Bastek, Sun, and Kochmann}}}
+\bibcite{bulte2025probabilistic}{{2}{2025}{{B{\"u}lte et~al.}}{{B{\"u}lte, Scholl, and Kutyniok}}}
+\bibcite{gneiting2007strictly}{{3}{2007}{{Gneiting and Raftery}}{{}}}
+\bibcite{hoeffding1948class}{{4}{1948}{{Hoeffding}}{{}}}
+\bibcite{kovachki2023neural}{{5}{2023}{{Kovachki et~al.}}{{Kovachki, Li, Liu, Azizzadenesheli, Bhattacharya, Stuart, and Anandkumar}}}
+\bibcite{li2021fno}{{6}{2021}{{Li et~al.}}{{Li, Kovachki, Azizzadenesheli, Liu, Bhattacharya, Stuart, and Anandkumar}}}
+\bibcite{li2024pino}{{7}{2024}{{Li et~al.}}{{Li, Zheng, Kovachki, Jin, Chen, Liu, Azizzadenesheli, and Anandkumar}}}
+\bibcite{loshchilov2019adamw}{{8}{2019}{{Loshchilov and Hutter}}{{}}}
+\bibcite{lyons2013distance}{{9}{2013}{{Lyons}}{{}}}
+\bibcite{psaros2023uncertainty}{{10}{2023}{{Psaros et~al.}}{{Psaros, Meng, Zou, Guo, and Karniadakis}}}
+\bibcite{raissi2019physics}{{11}{2019}{{Raissi et~al.}}{{Raissi, Perdikaris, and Karniadakis}}}
+\bibcite{szekely2013energy}{{12}{2013}{{Sz{\'e}kely and Rizzo}}{{}}}
+\bibcite{yang2021bpinns}{{13}{2021}{{Yang et~al.}}{{Yang, Meng, and Karniadakis}}}
+\bibcite{yang2019adversarial}{{14}{2019}{{Yang and Perdikaris}}{{}}}
+\bibcite{zhu2019physics}{{15}{2019}{{Zhu et~al.}}{{Zhu, Zabaras, Koutsourelakis, and Perdikaris}}}
 \@writefile{toc}{\contentsline {section}{\numberline {A}Proofs and Mathematical Verification}{15}{appendix.A}\protected@file@percent }
 \newlabel{app:proofs}{{A}{15}{Proofs and Mathematical Verification}{appendix.A}{}}
 \newlabel{app:proofs@cref}{{[appendix][1][2147483647]A}{[1][15][]15}}
@@ -138,7 +148,7 @@
 \newlabel{app:per_seed}{{C}{16}{Per-Seed Held-Out Test Results and Per-Shell Population Match}{appendix.C}{}}
 \newlabel{app:per_seed@cref}{{[appendix][3][2147483647]C}{[1][16][]16}}
 \@writefile{toc}{\contentsline {section}{\numberline {D}Extended Exploratory $\lambda $-Sweep Table}{16}{appendix.D}\protected@file@percent }
-\newlabel{app:lambda_sweep}{{D}{16}{Extended Exploratory $\lambda $-Sweep Table}{appendix.D}{}}
+\newlabel{app:lambda_sweep}{{D}{16}{Extended Exploratory \texorpdfstring {$\lambda $}{lambda}-Sweep Table}{appendix.D}{}}
 \newlabel{app:lambda_sweep@cref}{{[appendix][4][2147483647]D}{[1][16][]16}}
 \@writefile{lot}{\contentsline {table}{\numberline {5}{\ignorespaces \textbf  {Per-seed held-out test $\Delta _{\mathcal  {H}}$ and $95\%$ paired bootstrap intervals (seeds 1 and 2, selected checkpoints).} All passing baselines achieve strict equivalence at $\pm 2\%$, $\pm 1\%$, and $\pm 5\%$. Seed~2 \texttt  {fno/fixed/best} is gated \emph  {inconclusive} due to a 1-mode validation baseline miss at step~375.}}{17}{table.caption.28}\protected@file@percent }
 \newlabel{tab:per_seed}{{5}{17}{\textbf {Per-seed held-out test $\Delta _{\calH }$ and $95\%$ paired bootstrap intervals (seeds 1 and 2, selected checkpoints).} All passing baselines achieve strict equivalence at $\pm 2\%$, $\pm 1\%$, and $\pm 5\%$. Seed~2 \texttt {fno/fixed/best} is gated \emph {inconclusive} due to a 1-mode validation baseline miss at step~375}{table.caption.28}{}}
