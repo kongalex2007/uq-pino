@@ -136,7 +136,7 @@ def make_fig1_scalar() -> None:
     points = [
         (1.0 / 16.0, 0.540, PALETTE["mean_16"], "$c=1/16$ (0.540)", (0.09, 0.68)),
         (1.0 / 4.0, 0.212, PALETTE["mean_4"], "$c=1/4$ (0.212)", (0.28, 0.40)),
-        (1.0, 0.041, PALETTE["full_sample"], "$c=1$ (0.041)", (0.14, 0.14)),
+        (1.0, 0.041, PALETTE["full_sample"], "$c=1$ (0.041)", (0.42, 0.20)),
     ]
     for c, v, color, txt, xy_txt in points:
         ax2.scatter([c], [v], color=color, s=42, zorder=6, edgecolor="white", linewidth=0.7)
@@ -296,11 +296,11 @@ def make_fig3_spectral_theory() -> None:
         all_y.extend(ys)
         ax2.scatter(xs, ys, s=sz, color=col, alpha=alp, edgecolors="none", label=lbl)
 
-    y_lo = min(0.48, min(all_y) - 0.02)
+    y_lo = min(0.43, min(all_y) - 0.02)
     y_hi = max(0.95, max(all_y) + 0.03)
     lims = [y_lo, y_hi]
     ax2.plot(lims, lims, color="#111111", linestyle="--", linewidth=1.1, zorder=6)
-    ax2.set_xlim([0.50, 0.88])
+    ax2.set_xlim([0.43, 0.88])
     ax2.set_ylim(lims)
     ax2.set_xlabel(r"Linear-Gaussian optimum $v_k^* / V_k^*$")
     ax2.set_ylabel(r"Learned held-out ratio $V_k / V_k^*$")
@@ -345,12 +345,14 @@ def make_fig4_fno_memorization(est1: dict, est2: dict) -> None:
             ax.plot([5.35, 5.35], [0.0031, y_br], color="#922B21", linewidth=1.1)
             ax.text(
                 2.7,
-                0.0062,
+                0.0068,
                 r"All six arms collapse ($T_{\mathcal{H}}/T_* \approx 0.0018$)",
                 fontsize=7.6,
                 color="#922B21",
                 ha="center",
                 va="bottom",
+                bbox=dict(boxstyle="round,pad=0.22", facecolor="white", edgecolor="#922B21", alpha=0.92, linewidth=0.6),
+                zorder=6,
             )
 
     ax1.set_ylabel(r"Hidden variance ratio $T_{\mathcal{H}} / T_*$ (log scale)")
@@ -395,12 +397,12 @@ def make_fig5_lambda_sweep() -> None:
     full = sorted([r for r in rows if r["arm"] == "full_sample"], key=lambda r: float(r["kappa_full"]))
     ks = [float(r["kappa_full"]) for r in unb]
 
-    ax2.plot(ks, [100.0 * float(r["rel_t_h_vs_none"]) for r in unb], color=PALETTE["unbiased_mean"], marker="o", markersize=4.5, linewidth=1.5, label="Unbiased mean $\\Delta T_{\\mathcal{H}}$ (%)")
-    ax2.plot(ks, [100.0 * float(r["rel_t_h_vs_none"]) for r in obs], color=PALETTE["observed_sample"], marker="s", markersize=4.0, linestyle="--", linewidth=1.4, label="Observed sample $\\Delta T_{\\mathcal{H}}$ (%)")
+    ax2.plot(ks, [100.0 * float(r["rel_t_h_vs_none"]) for r in unb], color=PALETTE["unbiased_mean"], marker="o", markersize=4.5, linewidth=1.5, label="Unbiased mean $\\Delta_{\\mathcal{H}}$ (%)")
+    ax2.plot(ks, [100.0 * float(r["rel_t_h_vs_none"]) for r in obs], color=PALETTE["observed_sample"], marker="s", markersize=4.0, linestyle="--", linewidth=1.4, label="Observed sample $\\Delta_{\\mathcal{H}}$ (%)")
     ax2.axhline(0.0, color="#888888", linestyle=":", linewidth=0.9)
     ax2.set_xscale("log")
     ax2.set_xlabel(r"Full-sample penalty $\kappa_{\mathrm{full}}$ (seed 0, fixed $\sigma_u$)")
-    ax2.set_ylabel(r"Control drift $\Delta T_{\mathcal{H}}$ (%)")
+    ax2.set_ylabel(r"Control drift $\Delta_{\mathcal{H}}$ (%)")
     ax2.set_ylim(-0.02, 0.11)
     ax2.set_title("(b) Control stability up to $10\\times\\lambda$")
 
