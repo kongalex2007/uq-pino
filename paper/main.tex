@@ -1,0 +1,82 @@
+\documentclass[10pt]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage[round,authoryear]{natbib}
+\usepackage[colorlinks=true,linkcolor=blue!60!black,citecolor=blue!60!black,urlcolor=blue!60!black]{hyperref}
+\usepackage[capitalise,noabbrev]{cleveref}
+\usepackage{caption}
+\usepackage{subcaption}
+
+\captionsetup{font=small,labelfont=bf}
+\setlength{\parskip}{0.45em}
+\setlength{\parindent}{0pt}
+
+% Theorem environments (numbered to match the Part I plan: 2A, 2B, 2B.1, 2B.2)
+\newtheoremstyle{plainbold}%
+  {6pt}{6pt}{\itshape}{}{\bfseries}{.}{0.5em}{\thmname{#1}\thmnumber{ #2}\thmnote{ (#3)}}
+\theoremstyle{plainbold}
+\newtheorem*{prop2a}{Proposition 2A}
+\newtheorem*{prop2b}{Proposition 2B}
+\newtheorem*{cor2b1}{Corollary 2B.1}
+\newtheorem*{cor2b2}{Corollary 2B.2}
+\theoremstyle{remark}
+\newtheorem*{remark}{Remark}
+
+% Notation macros
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\Var}{\operatorname{Var}}
+\newcommand{\tr}{\operatorname{tr}}
+\newcommand{\ES}{\operatorname{ES}}
+\newcommand{\obs}{\mathrm{obs}}
+\newcommand{\hid}{\mathrm{hidden}}
+\newcommand{\calO}{\mathcal{O}}
+\newcommand{\calH}{\mathcal{H}}
+\newcommand{\calHp}{\mathcal{H}^+}
+\newcommand{\calHc}{\mathcal{H}^c}
+\newcommand{\norm}[1]{\left\lVert #1 \right\rVert}
+\newcommand{\ip}[2]{\left\langle #1, #2 \right\rangle}
+
+\title{\textbf{Does Physics-Informed Training Suppress Predictive Uncertainty?}\\
+\large Variance Contraction, Finite-Ensemble Averaging, and Unbiased Corrections in Stochastic Neural Operators}
+
+\author{
+  Alex \\
+  \texttt{uq-pino} Project (Part I)
+}
+
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Probabilistic neural operators learn conditional distributions over PDE solutions by minimizing strictly proper scoring rules such as the energy score. When physics-informed residual penalties are added to such models under unobserved or unresolved forcing, the true conditional mean satisfies the observed PDE, yet individual conditional realizations do not. We prove that enforcing a squared linear PDE residual on individual samples ($c=1$) or on the empirical mean of $M$ independent draws ($c=1/M$) introduces an explicit covariance penalty $c\,\tr(LCL^*)$ that strictly contracts predictive uncertainty at the population optimum and orders optimal variances monotonically in $c$. Under a combined field-and-mode proper energy score, we derive both general contraction theorems and the exact $336$-mode population minimizer for a controlled periodic Poisson benchmark with hidden high-frequency forcing ($20\%$ of total $L^2$ solution energy). Across two pre-registered, frozen held-out replication seeds ($400$ test inputs, $8$ completions, $64$ draws per input) and two architectures---a learned linear Fourier operator and a four-layer latent Fourier neural operator (FNO)---sample and finite-mean physics suppress hidden physics-weighted variance by $-33.97\%$ ($c=1$), $-11.98\%$ ($c=1/4$), and $-3.37\%$ ($c=1/16$) on the linear operator, matching exact population theory ($-33.96\%$, $-11.96\%$, $-3.37\%$) to within $0.09$ percentage points and driving hidden error-to-spread ratios from $1.00$ to $1.37\text{--}1.40$. Two bias-removing corrections---an $O(M)$ unbiased U-statistic mean residual ($c=0$) and observed-subspace sample physics---achieve strict equivalence to the data-only baseline within $\pm 2\%$ (and $\pm 1\%$) on every passing baseline, while observed-subspace physics additionally reduces spurious FNO variance by $39\text{--}50\%$ and observed-mode mean residuals by $34\text{--}48\%$. Finally, comparing fixed single-completion labels against per-epoch refreshed labels reveals severe late-epoch memorization collapse ($\approx 99.8\%$ hidden variance loss) in fixed-label FNOs, whereas converged refreshed-label FNOs track the exact $336$-mode linear population optimum to $\mathrm{MAE}=0.0116$ ($r=0.9954$), and an exploratory $10\times$ $\lambda$-sweep confirms universal collapse onto the exact curve $T_{\calH}^*(\kappa_{\mathrm{eff}})/T_*$ with stable control behavior.
+\end{abstract}
+
+\input{sections/01_intro}
+\input{sections/02_related}
+\input{sections/03_theory}
+\input{sections/04_design}
+\input{sections/05_results}
+\input{sections/06_dynamics_lambda}
+\input{sections/07_discussion}
+
+\bibliographystyle{plainnat}
+\bibliography{refs}
+
+\clearpage
+\appendix
+\input{sections/appendix}
+
+\end{document}

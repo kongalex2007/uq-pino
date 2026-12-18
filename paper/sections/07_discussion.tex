@@ -1,0 +1,22 @@
+\section{Discussion, Limitations, and Conclusion}
+\label{sec:discussion}
+
+\paragraph{Choosing between the two bias-removing corrections.}
+Both \texttt{observed\_sample} and \texttt{unbiased\_mean} eliminate the direct hidden-variance penalty and pass strict $\pm 1\%$ and $\pm 2\%$ equivalence on every eligible baseline, yet they offer complementary practical trade-offs:
+\begin{itemize}
+  \item \textbf{Observed-subspace sample physics (\texttt{observed\_sample})} is nonnegative on every mini-batch and, on the latent FNO, cuts spurious out-of-band variance by $39\text{--}50\%$ and observed-mode mean residuals by $34\text{--}48\%$. Its main requirement is knowing the observed operator subspace $\calO$ in advance so the projection $\Pi_{\calO}$ can be constructed.
+  \item \textbf{Unbiased mean physics (\texttt{unbiased\_mean})} requires no knowledge of $\calO$---only linearity of $L$ and $M \ge 2$ independent draws per input. On FNO it still cuts observed-mode mean residuals by $23\text{--}33\%$ and improves the fixed-label energy score, at the cost of $\approx 50\%$ negative unclamped mini-batch values (stable up to $10\times\lambda$ in our linear sweep, though high-$\lambda$ nonlinear training warrants monitoring).
+\end{itemize}
+
+\paragraph{Limitations.}
+Five genuine scope limits remain in this study:
+\begin{enumerate}
+  \item \textbf{Linear PDE assumption for \texttt{unbiased\_mean}.} The U-statistic identity $\E[\norm{\bar{R}}^2 - \hat{v}_R/M] = \norm{L\E[U] - f}^2$ relies on $L\E[U] = \E[LU]$. For nonlinear PDE operators $N$, $\E[N(u)] \neq N(\E[u])$, so observed-subspace projections or explicit likelihood models for unresolved forcing are required instead.
+  \item \textbf{Single-completion memorization in fixed-label FNOs.} Because single-completion fixed-label FNO stops at steps $250\text{--}375$ to avoid epoch-40 memorization collapse and seed~2 missed $1/336$ baseline modes at step~375, only seed~1 is primary-eligible for \texttt{fno/fixed/best}. The passing common-step checkpoint (\texttt{step\_000250}) and converged \texttt{fno/fresh} runs close the scientific gap convincingly, but practical PNO training on finite single-completion datasets requires careful early stopping, regularization, or multi-completion data.
+  \item \textbf{Knowledge of $\calHp$ in the combined energy score.} Our combined score sums $336$ pair energy scores directly over the known hidden Fourier band $\calHp$. When unresolved degrees of freedom are unknown or non-spectral, practical proper scoring rules must operate in physical space or learned multiscale bases.
+  \item \textbf{Constant-coefficient diagonal operator.} Part~I isolates the mechanism on periodic Poisson with Gaussian hidden forcing and an exactly compatible conditional mean. Variable-coefficient non-diagonal operators (such as Darcy flow), $H^{-2}$ residual preconditioning, deterministic PDE mismatch, and cross-resolution transfer are natural next steps left to follow-up work.
+  \item \textbf{Role of input-resampling bootstrap intervals.} Because the $34\%$ full-sample suppression is orders of magnitude larger than input-resampling uncertainty ($\pm 0.007$ pp), the main evidence for suppression comes from the sub-percent match to the exact population optimum and cross-seed reproducibility ($\le 0.11$ pp SD). Paired bootstrap intervals do their essential work in establishing strict $\pm 1\%/\pm 2\%$ control equivalence and detecting small FNO side benefits.
+\end{enumerate}
+
+\paragraph{Conclusion.}
+Enforcing a squared PDE residual on stochastic predictions---or even on the empirical mean of $M$ independent draws---is not safe when the PDE has unobserved forcing: it injects a covariance penalty $c\,\tr(LCL^*)$ that strictly contracts predictive uncertainty, selectively suppresses high-frequency spread, and induces overconfidence. Across linear and nonlinear Fourier neural operators evaluated under a frozen held-out protocol, learned variance ratios track exact $336$-mode population theory to sub-percent accuracy. Replacing biased residuals with either an $O(M)$ unbiased U-statistic mean residual or observed-subspace sample physics eliminates the direct variance penalty while retaining physical accuracy gains on nonlinear operators.

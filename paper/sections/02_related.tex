@@ -1,0 +1,11 @@
+\section{Related Work}
+\label{sec:related}
+
+\paragraph{Neural operators and physics-informed training.}
+Fourier neural operators (FNOs) parameterize integral kernels in spectral space to learn resolution-independent solution maps for parametric PDEs \citep{li2021fno,kovachki2023neural}. Physics-informed neural networks \citep{raissi2019physics} and physics-informed neural operators \citep{li2024pino} augment data losses with squared PDE residual penalties to improve physical consistency and data efficiency. Most PINO formulations target deterministic point predictions where the forcing and boundary conditions fully specify a unique solution. Our study focuses on the distinct regime where hidden forcing makes the conditional solution law genuinely stochastic.
+
+\paragraph{Probabilistic neural operators and proper scoring rules.}
+Proper scoring rules provide a principled foundation for training distributional forecasters without tractable likelihoods \citep{gneiting2007strictly}. The energy score, rooted in energy distance \citep{szekely2013energy}, is strictly proper on Hilbert spaces and can be estimated unbiasedly from $D \ge 2$ independent samples. \citet{bulte2025probabilistic} introduced probabilistic neural operators trained with the energy score for functional uncertainty quantification. We adopt this energy-score framework---augmented with per-mode pair scores on the hidden Fourier band so high-frequency spread is directly resolved---and analyze its interaction with squared PDE residual penalties.
+
+\paragraph{Uncertainty quantification in physics-informed learning.}
+Uncertainty quantification for physics-informed models has been studied through Bayesian PINNs, ensembles, and variational approximations \citep{yang2021bpinns,psaros2023uncertainty}. In Bayesian or likelihood-based treatments, imposing a tight Gaussian residual likelihood around an incomplete PDE implicitly assumes small unmodeled forcing noise; when real hidden forcing is present, misspecification shrinks posterior variance. Our work isolates this exact mechanism directly inside frequentist proper-scoring training of stochastic neural operators, quantifies the $1/M$ residual variance penalty of finite-ensemble mean physics, and validates two direct frequentist remedies (\texttt{unbiased\_mean} and \texttt{observed\_sample}) against exact population optima.

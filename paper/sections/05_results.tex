@@ -1,0 +1,90 @@
+\section{Confirmatory Held-Out Results (Seeds 1--2)}
+\label{sec:results}
+
+All confirmatory results below come from the single held-out test evaluation of frozen replication seeds~$1$ and~$2$ ($400$ inputs/seed, $8$ independent completions/input, $64$ draws/input). Full per-seed validation and held-out test tables are provided in \cref{app:per_seed}.
+
+\subsection{Variance Suppression, Ordering, and Quantitative Match to Exact Theory}
+
+\Cref{tab:heldout_main} and \cref{fig:variance_arms} summarize the relative change in hidden physics-weighted variance $\Delta_{\calH}$ versus the paired data-only baseline alongside the exact Setting~2 linear population optimum (\cref{sec:pop_opt}). Four conclusions hold consistently across both seeds, both architectures, and both label policies:
+
+\begin{enumerate}
+  \item \textbf{Quantitative match to population theory.} Under \texttt{full\_sample} ($c=1$), \texttt{mean\_4} ($c=1/4$), and \texttt{mean\_16} ($c=1/16$), the primary fixed-label linear operator suppresses hidden variance by $-33.97\%$, $-11.98\%$, and $-3.37\%$, matching exact theory ($-33.96\%$, $-11.96\%$, $-3.37\%$) to within $0.017$ percentage points. Refreshed linear agrees within $0.088$ pp, fixed-label FNO within $0.245$ pp (\texttt{best}) and $0.198$ pp (\texttt{step\_000250}), and converged refreshed-label FNO within $0.686$ pp.
+  \item \textbf{Strict Corollary~2B.1 contraction and Corollary~2B.2 ordering.} Across both seeds and all $12$ checkpoint groups (\texttt{best}, \texttt{step\_000250}, \texttt{step\_000375}, \texttt{last}), all $36/36$ biased arm estimates strictly satisfy $T_{\mathrm{total}}/T_* < 1.0$ with entire $95\%$ paired bootstrap intervals below unity (maximum selected upper CI: $0.9867$ on seed~1, $0.9733$ on seed~2). All $36/36$ adjacent total-variance contrasts are strictly negative ($T_{\mathrm{sample}} < T_{\mathrm{mean},4} < T_{\mathrm{mean},16} < T_{\mathrm{unbiased}}$).
+  \item \textbf{Validation-to-test and cross-seed stability.} Across all $20$ selected-checkpoint $\Delta_{\calH}$ contrasts, held-out test point estimates agree with validation within $0.040$ percentage points ($\le 0.001$ pp linear, $\le 0.040$ pp FNO). Between-seed sample standard deviations are $\le 0.11$ pp for every biased arm.
+  \item \textbf{Baseline recovery gates and transparent reporting of seed~2 \texttt{fno/fixed}.} On both seeds, \texttt{linear/fixed}, \texttt{linear/fresh}, and \texttt{fno/fresh} passed all selected-checkpoint recovery gates ($0/336$ failed modes). For \texttt{fno/fixed}, all six arms selected \texttt{step\_000250} on seed~1 ($0/336$ failed modes) and \texttt{step\_000375} on seed~2, where the baseline passed the aggregate gate ($T_{\calH}/T_* = 0.992$) but missed the per-mode variance gate on $1/336$ modes ($k=(4,10)$, $|\log V| = 0.4028 > 0.40$). Under the frozen protocol, seed~2's primary \texttt{fno/fixed/best} control verdicts are accordingly gated as \emph{inconclusive}. At the pre-registered common-step sensitivity checkpoint \texttt{step\_000250}, \texttt{fno/fixed} passes all recovery gates on both seeds ($0/336$ failed modes) and reproduces identical suppression ($-34.16\%$, $-11.83\%$, $-3.37\%$).
+\end{enumerate}
+
+\begin{table}[t]
+  \centering
+  \small
+  \caption{\textbf{Confirmatory held-out test relative hidden variance change $\Delta_{\calH}$ vs.\ \texttt{none}} (mean $\pm$ sample SD across replication seeds $1\text{--}2$, $400$ test inputs/seed), alongside the exact Setting~2 linear population optimum $J_c$. $^*$Only seed~1 is primary-eligible for \texttt{fno/fixed/best}; seed~2 missed $1/336$ baseline modes at step~375 ($|\log V|=0.4028>0.40$). Both seeds pass $0/336$ at the pre-registered common checkpoint \texttt{step\_000250}.}
+  \label{tab:heldout_main}
+  \resizebox{\textwidth}{!}{%
+  \begin{tabular}{@{}lrrrrrr@{}}
+    \toprule
+    Physics arm & Exact theory ($J_c$) & \texttt{linear/fixed} (primary) & \texttt{linear/fresh} (expl.) & \texttt{fno/fixed} \texttt{best}$^*$ & \texttt{fno/fixed} \texttt{s250} & \texttt{fno/fresh} (expl.) \\
+    \midrule
+    \texttt{full\_sample} ($c=1$) & $-33.96\%$ & $-33.97 \pm 0.07\%$ & $-34.05 \pm 0.11\%$ & $-34.20 \pm 0.00\%$ & $-34.16 \pm 0.06\%$ & $-34.64 \pm 0.08\%$ \\
+    \texttt{mean\_4} ($c=1/4$) & $-11.96\%$ & $-11.98 \pm 0.04\%$ & $-11.97 \pm 0.00\%$ & $-11.94 \pm 0.07\%$ & $-11.83 \pm 0.22\%$ & $-12.10 \pm 0.01\%$ \\
+    \texttt{mean\_16} ($c=1/16$) & $-3.37\%$ & $-3.37 \pm 0.01\%$ & $-3.37 \pm 0.00\%$ & $-3.36 \pm 0.03\%$ & $-3.37 \pm 0.02\%$ & $-3.35 \pm 0.00\%$ \\
+    \midrule
+    \texttt{unbiased\_mean} ($c=0$) & $0.00\%$ & $-0.003 \pm 0.001\%$ & $+0.001 \pm 0.001\%$ & $-0.004 \pm 0.004\%$ & $-0.039 \pm 0.045\%$ & $-0.002 \pm 0.012\%$ \\
+    \texttt{observed\_sample} & $0.00\%$ & $+0.000 \pm 0.000\%$ & $-0.000 \pm 0.000\%$ & $+0.084 \pm 0.110\%$ & $+0.006 \pm 0.002\%$ & $+0.403 \pm 0.328\%$ \\
+    \bottomrule
+  \end{tabular}%
+  }
+\end{table}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig2_variance_arms.pdf}
+  \caption{\textbf{Held-out test normalized physics-weighted variance by arm (2-seed mean).} Solid bars show hidden-band variance $T_{\calH}/T_*$; hatched caps show spurious complement variance $T_{\calHc}/T_*$ (zero by construction on the linear operator). Horizontal ticks mark the exact Setting~2 linear population optimum $J_c$, and open/filled dots show seeds~1 and~2 individually. Every architecture obeys the predicted ordering $T_{\mathrm{sample}} < T_{\mathrm{mean},4} < T_{\mathrm{mean},16} < T_{\mathrm{unbiased}}$, while both controls preserve oracle hidden variance.}
+  \label{fig:variance_arms}
+\end{figure}
+
+\subsection{Spectral Selectivity and 336-Mode Agreement With Theory}
+
+Consistent with the $|\xi_k|^4$ residual weighting derived in \cref{sec:pop_opt}, all $336/336$ independent hidden modes contract below baseline under every biased arm at every selected and common-step checkpoint. \Cref{fig:spectral} compares per-shell and per-mode held-out variance ratios $V_k/V_k^*$ under \texttt{full\_sample} against the exact population minimizer $v_k^*/V_k^*$. Contraction deepens monotonically from shell $\|k\|_\infty = 9$ (theory $0.7956$; learned $0.775\text{--}0.796$) to shell $\|k\|_\infty = 15$ (theory $0.5608$; learned $0.557\text{--}0.570$). Across all $336$ modes, \texttt{linear/fixed/best} achieves $\mathrm{MAE} = 0.0123$ ($r = 0.9863$) and \texttt{linear/fresh/best} achieves $\mathrm{MAE} = 0.0066$ ($r = 0.9962$). Remarkably, the fully converged nonlinear \texttt{fno/fresh/best} tracks the exact $336$-mode linear population curve to $\mathrm{MAE} = 0.0116$ ($r = 0.9954$), with only a small $\approx 0.7$ pp extra contraction concentrated on shells $9\text{--}11$, whereas early-stopped \texttt{fno/fixed} retains larger early-training modal scatter ($\mathrm{MAE} = 0.039$, $r \approx 0.87$).
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig3_spectral_theory.pdf}
+  \caption{\textbf{Spectral selectivity and 336-mode match to exact population theory (held-out test, seeds 1--2 mean, \texttt{full\_sample}).} (a)~Per-shell mean variance ratios $V_k/V_k^*$ across shells $9\text{--}15$ deepen monotonically with frequency. (b)~All $336$ independent hidden modes plotted against the exact population optimum $v_k^*/V_k^*$: both the linear operator and converged refreshed-label FNO hug the identity line ($\mathrm{MAE}=0.012$, $r\ge 0.986$).}
+  \label{fig:spectral}
+\end{figure}
+
+\subsection{Overconfidence, Control Equivalence, and FNO Side Benefits}
+
+\paragraph{Suppression causes overconfidence.}
+Because the hidden forcing is irreducible given $f_{\obs}$, suppressing predictive spread cannot lower true conditional error. \Cref{tab:calibration} (top) reports the hidden $L^2$ solution variance ratio $R_{L^2} = \sum_{k\in\calH}\E\hat{v}_k / \sum_{k\in\calH} V_k^*$ alongside the debiased hidden error-to-spread ratio $\mathrm{E/S}$ (oracle $= 1$). Under \texttt{full\_sample}, $R_{L^2}$ falls to $0.716\text{--}0.731$ (confirming genuine variance loss rather than mere low-frequency redistribution) and $\mathrm{E/S}$ rises from $1.00$ to $1.369$ (linear) and $1.386\text{--}1.398$ (FNO), matching exact theory ($R_{L^2}=0.731$, $\mathrm{E/S}=1.367$).
+
+\paragraph{Both corrections achieve strict equivalence and improve FNO physics.}
+Every baseline that passed its recovery gates---\texttt{linear/fixed} and \texttt{linear/fresh} on both seeds, \texttt{fno/fresh} on both seeds, and \texttt{fno/fixed/best} on seed~1---confirms strict practical equivalence to \texttt{none} for both \texttt{unbiased\_mean} and \texttt{observed\_sample} at the pre-registered $\pm 2\%$ margin, as well as at the stricter $\pm 1\%$ and wider $\pm 5\%$ sensitivity margins. On the linear negative control, \texttt{observed\_sample} alters hidden variance by $<10^{-5}\%$. On the nonlinear FNO (\cref{tab:calibration}, bottom), both corrections deliver genuine physical improvements without suppressing hidden uncertainty: \texttt{observed\_sample} cuts spurious out-of-band variance $T_{\calHc}/T_*$ by $38.7\text{--}50.2\%$ and observed-mode mean residuals by $33.5\text{--}48.4\%$, while \texttt{unbiased\_mean} cuts observed-mode mean residuals by $22.5\text{--}33.1\%$. On \texttt{fno/fixed/best}, both controls strictly improve the combined energy score ($95\%$ paired CIs strictly $<0$).
+
+\begin{table}[t]
+  \centering
+  \small
+  \caption{\textbf{Overconfidence under biased physics (top) and FNO control side benefits (bottom)} on held-out test (seeds 1--2). Top: 2-seed mean hidden $L^2$ variance ratio $R_{L^2}$ and debiased error-to-spread ratio $\mathrm{E/S}$ (oracle $=1$). Bottom: per-seed spurious variance $T_{\calHc}/T_*$, observed-mode mean residual, and paired change in combined energy score $\Delta\mathrm{ES}$ relative to \texttt{none} ($^*$95\% paired CI strictly $<0$).}
+  \label{tab:calibration}
+  \begin{tabular}{@{}lccccc@{}}
+    \toprule
+    \multicolumn{6}{l}{\textbf{(a) Calibration and overconfidence ($R_{L^2}$ / hidden E/S, 2-seed held-out mean)}} \\
+    \midrule
+    Arm & Exact theory & \texttt{linear/fixed} & \texttt{fno/fixed} \texttt{best} & \texttt{fno/fixed} \texttt{s250} & \texttt{fno/fresh} \\
+    \midrule
+    \texttt{none} & $1.000 / 1.000$ & $1.000 / 1.001$ & $0.995 / 1.007$ & $1.005 / 0.997$ & $0.994 / 1.007$ \\
+    \texttt{mean\_16} & $0.976 / 1.025$ & $0.976 / 1.025$ & $0.971 / 1.032$ & $0.981 / 1.021$ & $0.971 / 1.032$ \\
+    \texttt{mean\_4} & $0.912 / 1.097$ & $0.912 / 1.098$ & $0.907 / 1.105$ & $0.917 / 1.092$ & $0.905 / 1.107$ \\
+    \texttt{full\_sample} & $0.731 / 1.367$ & $0.731 / 1.369$ & $0.723 / 1.386$ & $0.731 / 1.370$ & $0.716 / 1.398$ \\
+    \midrule
+    \multicolumn{6}{l}{\textbf{(b) FNO control side benefits vs.\ \texttt{none} (seed 1 / seed 2 held-out test)}} \\
+    \midrule
+    Group & Control arm & $\Delta T_{\calHc}/T_*$ & $\Delta$ Obs.\ mean res. & \multicolumn{2}{c}{$\Delta\mathrm{ES}$ (seed 1 / seed 2)} \\
+    \midrule
+    \texttt{fno/fixed/best} & \texttt{observed\_sample} & $-38.7\% / -50.2\%$ & $-33.5\% / -35.2\%$ & \multicolumn{2}{c}{$-1.75\times 10^{-4*}$ / $-1.24\times 10^{-4*}$} \\
+    \texttt{fno/fixed/best} & \texttt{unbiased\_mean} & $-3.8\% / -9.2\%$ & $-22.7\% / -22.5\%$ & \multicolumn{2}{c}{$-3.70\times 10^{-4*}$ / $-7.29\times 10^{-4*}$} \\
+    \texttt{fno/fresh/best} & \texttt{observed\_sample} & $-44.2\% / -49.0\%$ & $-47.1\% / -48.4\%$ & \multicolumn{2}{c}{$-8.08\times 10^{-5}$ / $-1.27\times 10^{-4}$} \\
+    \texttt{fno/fresh/best} & \texttt{unbiased\_mean} & $-0.6\% / -0.7\%$ & $-32.6\% / -33.1\%$ & \multicolumn{2}{c}{$-1.83\times 10^{-5}$ / $-8.35\times 10^{-6}$} \\
+    \bottomrule
+  \end{tabular}
+\end{table}

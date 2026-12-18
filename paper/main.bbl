@@ -1,0 +1,84 @@
+\begin{thebibliography}{10}
+\providecommand{\natexlab}[1]{#1}
+\providecommand{\url}[1]{\texttt{#1}}
+\expandafter\ifx\csname urlstyle\endcsname\relax
+  \providecommand{\doi}[1]{doi: #1}\else
+  \providecommand{\doi}{doi: \begingroup \urlstyle{rm}\Url}\fi
+
+\bibitem[B{\"u}lte et~al.(2025)B{\"u}lte, Scholl, and
+  Kutyniok]{bulte2025probabilistic}
+Christopher B{\"u}lte, Philipp Scholl, and Gitta Kutyniok.
+\newblock Probabilistic neural operators for functional uncertainty
+  quantification.
+\newblock \emph{arXiv preprint arXiv:2502.12902}, 2025.
+
+\bibitem[Gneiting and Raftery(2007)]{gneiting2007strictly}
+Tilmann Gneiting and Adrian~E. Raftery.
+\newblock Strictly proper scoring rules, prediction, and estimation.
+\newblock \emph{Journal of the American Statistical Association}, 102\penalty0
+  (477):\penalty0 359--378, 2007.
+
+\bibitem[Kovachki et~al.(2023)Kovachki, Li, Liu, Azizzadenesheli, Bhattacharya,
+  Stuart, and Anandkumar]{kovachki2023neural}
+Nikola Kovachki, Zongyi Li, Burigede Liu, Kamyar Azizzadenesheli, Kaushik
+  Bhattacharya, Andrew Stuart, and Anima Anandkumar.
+\newblock Neural operator: Learning maps between function spaces with {PDE}
+  applications.
+\newblock \emph{Journal of Machine Learning Research}, 24\penalty0
+  (89):\penalty0 1--97, 2023.
+
+\bibitem[Li et~al.(2021)Li, Kovachki, Azizzadenesheli, Liu, Bhattacharya,
+  Stuart, and Anandkumar]{li2021fno}
+Zongyi Li, Nikola Kovachki, Kamyar Azizzadenesheli, Burigede Liu, Kaushik
+  Bhattacharya, Andrew Stuart, and Anima Anandkumar.
+\newblock Fourier neural operator for parametric partial differential
+  equations.
+\newblock In \emph{International Conference on Learning Representations
+  (ICLR)}, 2021.
+
+\bibitem[Li et~al.(2024)Li, Zheng, Kovachki, Jin, Chen, Liu, Azizzadenesheli,
+  and Anandkumar]{li2024pino}
+Zongyi Li, Hongkai Zheng, Nikola Kovachki, David Jin, Haoxuan Chen, Burigede
+  Liu, Kamyar Azizzadenesheli, and Anima Anandkumar.
+\newblock Physics-informed neural operator for learning partial differential
+  equations.
+\newblock \emph{ACM / IMS Journal of Data Science}, 1\penalty0 (3):\penalty0
+  1--27, 2024.
+\newblock arXiv:2111.03794.
+
+\bibitem[Loshchilov and Hutter(2019)]{loshchilov2019adamw}
+Ilya Loshchilov and Frank Hutter.
+\newblock Decoupled weight decay regularization.
+\newblock In \emph{International Conference on Learning Representations
+  (ICLR)}, 2019.
+
+\bibitem[Psaros et~al.(2023)Psaros, Meng, Zou, Guo, and
+  Karniadakis]{psaros2023uncertainty}
+Apostolos~F. Psaros, Xuhui Meng, Zongren Zou, Ling Guo, and George~Em
+  Karniadakis.
+\newblock Uncertainty quantification in scientific machine learning: Methods,
+  metrics, and comparisons.
+\newblock \emph{Journal of Computational Physics}, 477:\penalty0 111902, 2023.
+
+\bibitem[Raissi et~al.(2019)Raissi, Perdikaris, and
+  Karniadakis]{raissi2019physics}
+Maziar Raissi, Paris Perdikaris, and George~Em Karniadakis.
+\newblock Physics-informed neural networks: A deep learning framework for
+  solving forward and inverse problems involving nonlinear partial differential
+  equations.
+\newblock \emph{Journal of Computational Physics}, 378:\penalty0 686--707,
+  2019.
+
+\bibitem[Sz{\'e}kely and Rizzo(2013)]{szekely2013energy}
+G{\'a}bor~J. Sz{\'e}kely and Maria~L. Rizzo.
+\newblock Energy statistics: A class of statistics based on distances.
+\newblock \emph{Journal of Statistical Planning and Inference}, 143\penalty0
+  (8):\penalty0 1249--1272, 2013.
+
+\bibitem[Yang et~al.(2021)Yang, Meng, and Karniadakis]{yang2021bpinns}
+Liu Yang, Xuhui Meng, and George~Em Karniadakis.
+\newblock {B-PINNs}: Bayesian physics-informed neural networks for forward and
+  inverse {PDE} problems with noisy data.
+\newblock \emph{Journal of Computational Physics}, 425:\penalty0 109913, 2021.
+
+\end{thebibliography}

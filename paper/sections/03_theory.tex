@@ -1,0 +1,101 @@
+\section{Theory: Variance Contraction Under Stochastic Physics Losses}
+\label{sec:theory}
+
+Fix an observed input on a finite grid and consider a stochastic predictor $U \sim Q$ with conditional mean $m_Q = \E[U]$ and covariance operator $C_Q = \operatorname{Cov}(U)$, assuming finite residual second moments. Let $A$ be a fixed linear PDE operator (for example, $A = L = -\Delta$ with $b = f_{\obs}$ for the full residual, or $A = \Pi_{\calO} L$ with $b = \Pi_{\calO} f_{\obs}$ for observed-subspace physics) and define the physics-weighted predictive variance
+\begin{equation}
+  T(Q) \coloneqq \E_{U \sim Q}\norm{A(U - m_Q)}^2 = \tr(A C_Q A^*).
+\end{equation}
+
+\subsection{The Variance Penalty and Its Unbiased Estimator}
+
+\begin{prop2a}[Variance penalty in stochastic physics losses]
+For any linear operator $L$, stochastic predictor $U \sim Q$ with mean $m$ and covariance $C$, and empirical mean $\bar{U}_M = M^{-1}\sum_{i=1}^M U_i$ of $M$ independent draws at a fixed input,
+\begin{equation}
+  \E\norm{LU - f}^2 = \norm{Lm - f}^2 + \tr(LCL^*),
+  \qquad
+  \E\norm{L\bar{U}_M - f}^2 = \norm{Lm - f}^2 + \frac{1}{M}\tr(LCL^*).
+  \label{eq:prop2a}
+\end{equation}
+Moreover, letting $R_i = LU_i - f$, $\bar{R} = M^{-1}\sum_{i=1}^M R_i$, and $\hat{v}_R = (M-1)^{-1}\sum_{i=1}^M \norm{R_i - \bar{R}}^2$, the $O(M)$ U-statistic
+\begin{equation}
+  \widehat{\mathcal{L}}_{\mathrm{unbiased}}
+  \coloneqq \frac{1}{M(M-1)}\sum_{i\neq j}\operatorname{Re}\ip{R_i}{R_j}
+  = \norm{\bar{R}}^2 - \frac{\hat{v}_R}{M}
+  \label{eq:unbiased}
+\end{equation}
+satisfies $\E[\widehat{\mathcal{L}}_{\mathrm{unbiased}}] = \norm{Lm - f}^2$ exactly.
+\end{prop2a}
+
+Equation~\eqref{eq:prop2a} holds for any linear operator $L$, including non-diagonal variable-coefficient operators, because $\operatorname{Cov}(L\bar{U}_M) = M^{-1}LCL^*$. Thus, penalizing individual samples imposes the full covariance trace ($c=1$), penalizing an $M$-draw empirical mean retains $1/M$ of that trace ($c=1/M$), and subtracting $\hat{v}_R/M$ cancels the trace in expectation ($c=0$). Note that near zero mean residual, the unbiased U-statistic~\eqref{eq:unbiased} can take negative mini-batch values; we retain these without clamping so expectation unbiasedness is preserved, and monitor negative-batch rates and gradient norms empirically (\cref{sec:dynamics}).
+
+\subsection{Strict Local and Global Contraction Under the Combined Energy Score}
+
+Let $Q_*$ be the true conditional law with mean $m_*$, finite second moments, and non-atomic distribution. For any Euclidean or grid $L^2$ norm, the unsquared energy score \citep{gneiting2007strictly,szekely2013energy} is
+\begin{equation}
+  \ES(Q, y) = \E\norm{U - y} - \tfrac{1}{2}\E\norm{U - U'}, \qquad U, U' \overset{\mathrm{iid}}{\sim} Q.
+\end{equation}
+To resolve high-frequency hidden modes directly alongside the full field, we score a forecast $Q$ with the combined energy score
+\begin{equation}
+  S(Q, y) = \ES_{L^2}(Q, y) + \sum_{k \in \calHp} \ES_2(Q_k, P_k y),
+  \label{eq:combined_es}
+\end{equation}
+where $\calHp$ indexes the independent hidden Fourier representatives, $P_k u = \sqrt{2}(\operatorname{Re}\hat{u}_k, \operatorname{Im}\hat{u}_k)$ so that $\norm{P_k u}_2^2 = 2|\hat{u}_k|^2$ accounts for both conjugate partners, and $Q_k$ is the pushforward law of $P_k U$. Each marginal term is proper and the full-field score is strictly proper \citep{bulte2025probabilistic}, so $F(Q) \coloneqq \E_{Y\sim Q_*} S(Q, Y)$ is uniquely minimized at $Q = Q_*$. Combining $F(Q)$ with Proposition~2A yields the unified population objective
+\begin{equation}
+  J_c(Q) = F(Q) + \lambda\big(\norm{Am_Q - b}^2 + c\,T(Q)\big),
+  \label{eq:Jc}
+\end{equation}
+where $c=1$ for sample physics, $c=1/M$ for $M$-draw finite-mean physics, and $c=0$ for unbiased mean physics.
+
+\begin{prop2b}[Local contraction under the combined energy score]
+Assume $Q_*$ is non-atomic with finite second moments, each scored pair marginal is non-atomic or deterministic, $\lambda > 0$, $c > 0$, and $T(Q_*) > 0$. Let $Q_t$ be the law of the contracted variable $X_t = m_* + t(X - m_*)$ with $X \sim Q_*$. Then $\left.\frac{d}{dt}F(Q_t)\right|_{t=1} = 0$ and $\left.\frac{d}{dt}J_c(Q_t)\right|_{t=1} = 2\lambda c\,T(Q_*) > 0$. Hence $J_c(Q_t) < J_c(Q_*)$ for every $t < 1$ sufficiently close to $1$.
+\end{prop2b}
+
+\begin{cor2b1}[Strict contraction at the population optimum]
+Under the assumptions of Proposition~2B, suppose $Am_* = b$ and the forecast class contains $Q_*$ and contractions $Q_t$ arbitrarily close to $t=1$ from below. Then every global population minimizer $Q_\lambda$ of $J_c$ in that class (indeed, any candidate satisfying $J_c(Q) < J_c(Q_*)$) obeys
+\begin{equation}
+  \tr(A C_{Q_\lambda} A^*) < \tr(A C_{Q_*} A^*).
+  \label{eq:cor2b1}
+\end{equation}
+\end{cor2b1}
+
+\begin{cor2b2}[Variance ordering in the penalty coefficient]
+Fix $A$, $b$, $\lambda > 0$, the observed input, and any forecast class (not necessarily containing $Q_*$, and without requiring $Am_* = b$). For $0 \le c_1 < c_2$, let $Q_1, Q_2$ be global population minimizers of $J_{c_1}, J_{c_2}$ with finite objectives. Then $T(Q_2) \le T(Q_1)$.
+\end{cor2b2}
+
+Full proofs of Propositions~2A--2B and Corollaries~2B.1--2B.2 are given in \cref{app:proofs}. Briefly, strict propriety makes $F(Q_t)$ stationary at $t=1$ while $T(Q_t) = t^2 T(Q_*)$ has strictly positive slope $2T(Q_*)$, giving Proposition~2B; combining $J_c(Q_\lambda) < J_c(Q_*)$ with $F(Q_\lambda) \ge F(Q_*)$ and $Am_* = b$ yields Corollary~2B.1; and adding $J_{c_1}(Q_1) \le J_{c_1}(Q_2)$ to $J_{c_2}(Q_2) \le J_{c_2}(Q_1)$ cancels the shared terms and leaves $\lambda(c_2-c_1)[T(Q_2)-T(Q_1)] \le 0$, giving Corollary~2B.2.
+
+At population optima for a fixed positive weight $\lambda$, Corollary~2B.2 predicts the monotonic ordering
+\begin{equation}
+  T_{\mathrm{sample}} \le T_{\mathrm{mean},4} \le T_{\mathrm{mean},16} \le T_{\mathrm{unbiased}},
+  \label{eq:ordering}
+\end{equation}
+while for both bias-free controls---\texttt{unbiased\_mean} ($c=0$) and \texttt{observed\_sample} ($A = \Pi_{\calO}L$, where $T(Q_*)=0$)---strict propriety preserves $Q_*$ as the unique population minimizer.
+
+\paragraph{One-coordinate scalar check.}
+To visualize the mechanism before moving to the 2D PDE, consider $Y \sim \mathcal{N}(0,1)$ and $X \sim \mathcal{N}(0,\sigma^2)$ with zero mean and unit squared-residual weight:
+$J_c(\sigma) = \sqrt{2/\pi}\sqrt{1+\sigma^2} - \sigma/\sqrt{\pi} + c\sigma^2$.
+As shown in \cref{fig:scalar}, optimal variance collapses from $1.000$ ($c=0$) to $0.540$ ($c=1/16$), $0.212$ ($c=1/4$), and $0.041$ ($c=1$), driving the error-to-spread ratio $\sigma_*^{-2}$ from $1.00$ to $1.85$, $4.71$, and $24.31$.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig1_scalar.pdf}
+  \caption{\textbf{One-coordinate Gaussian scalar check.} (a)~Shifted objective $J_c(\sigma)-J_c(\sigma_c^*)$ and minimizers (dots) for $c \in \{0, 1/16, 1/4, 1\}$. (b)~Optimal variance $(\sigma_c^*)^2$ as a function of $c$, illustrating strict contraction and monotonic ordering.}
+  \label{fig:scalar}
+\end{figure}
+
+\subsection{Exact 336-Mode Population Optimum for Setting 2}
+\label{sec:pop_opt}
+
+While Corollaries~2B.1--2B.2 establish strict contraction and ordering, our controlled Poisson setting (\cref{sec:design}) admits an \emph{exact} evaluation and global minimization of $J_c$ over the $336$ independent hidden Fourier gains $b_k$ (with exact observed gains $a_k^* = |\xi_k|^{-2}$, where $\xi_k = 2\pi k$). Writing $v_k = b_k^2$ and $V_k^* = S_k / |\xi_k|^4$, each hidden-pair energy score has the closed-form Rayleigh expectation
+\begin{equation}
+  \E\big[\ES_2(Q_k, P_k Y)\big] = \sqrt{\tfrac{\pi}{2}}\sqrt{v_k + V_k^*} - \frac{\sqrt{\pi}}{2}\sqrt{v_k}.
+\end{equation}
+The full-field $L^2$ energy score $\sqrt{2}\,\Phi(v + V^*) - \Phi(v)$ evaluates the expected Euclidean norm of a heteroscedastic Gaussian vector via the exact 1D Laplace representation
+\begin{equation}
+  \Phi(w) = \frac{1}{2\sqrt{\pi}} \int_0^\infty t^{-3/2}\left(1 - \prod_{k \in \calHp}(1 + w_k t)^{-1}\right) dt,
+  \label{eq:laplace}
+\end{equation}
+which we integrate to float64 precision using smooth Gauss--Legendre quadrature ($t = \tan^2\theta$). Unbiased Monte Carlo verification against the training loss implementation ($50{,}000$ inputs, $D=2$ draws/input at the $c=1$ optimum) matches every component to relative error $< 5\times 10^{-5}$ (field $8.4\times 10^{-6}$, pair sum $2.2\times 10^{-5}$, physics $4.8\times 10^{-5}$, total $1.9\times 10^{-5}$; \cref{app:math_checks}).
+
+\paragraph{Why higher frequencies contract more.}
+In normalized gain coordinates $s_k = b_k / b_k^*$, the physics term $\lambda c \sum_{k\in\calHp} 2|\xi_k|^4 b_k^2$ has gradient $\frac{2\kappa_{\mathrm{eff}}}{336} s_k$---uniform across all $336$ modes when forcing power $S_{\calH}$ is flat---where $\kappa_{\mathrm{eff}} = c\lambda_{\mathrm{scaled}} T_*$. By contrast, the energy-score restoring gradient scales with the true modal amplitude $b_k^* = \sqrt{S_{\calH}}/|\xi_k|^2 \propto |\xi_k|^{-2}$. Higher-frequency hidden modes therefore experience a weaker statistical restoring force against the same physics penalty, producing strictly stronger contraction at larger $\|k\|_\infty$. Moreover, because the frozen replication protocol holds $\lambda_{\mathrm{orig}} = \lambda_{\mathrm{scaled}}/\sigma_u$ fixed across seeds, the optimal variance ratios $v_k^*/V_k^*$ are strictly scale-invariant across splits (verified to $\le 2.3\times 10^{-7}$ across seeds $0\text{--}2$).

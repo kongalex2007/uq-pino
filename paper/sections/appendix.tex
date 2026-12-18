@@ -1,0 +1,153 @@
+\section{Proofs and Mathematical Verification}
+\label{app:proofs}
+
+\subsection{Proofs of Propositions 2A--2B and Corollaries 2B.1--2B.2}
+
+\begin{proof}[Proof of Proposition 2A]
+For any random vector $R = LU - f$ with mean $\mu = Lm - f$ and covariance $\Sigma = LCL^*$, expanding $\norm{R}^2 = \norm{(R-\mu) + \mu}^2$ and taking expectations gives $\E\norm{R}^2 = \norm{\mu}^2 + \E\norm{R-\mu}^2 = \norm{Lm - f}^2 + \tr(LCL^*)$. For $\bar{R} = M^{-1}\sum_{i=1}^M R_i$ with independent draws $R_i$, $\E[\bar{R}] = \mu$ and $\operatorname{Cov}(\bar{R}) = M^{-1}\Sigma$, yielding $\E\norm{L\bar{U}_M - f}^2 = \norm{Lm-f}^2 + M^{-1}\tr(LCL^*)$. Finally, since $\E[\hat{v}_R] = \tr(\Sigma)$ for the unbiased sample variance $\hat{v}_R = (M-1)^{-1}\sum_{i=1}^M \norm{R_i - \bar{R}}^2$,
+\[
+  \E\left[\norm{\bar{R}}^2 - \frac{\hat{v}_R}{M}\right]
+  = \norm{\mu}^2 + \frac{1}{M}\tr(\Sigma) - \frac{1}{M}\tr(\Sigma) = \norm{Lm - f}^2.
+\]
+Expanding $\norm{\bar{R}}^2 - \hat{v}_R/M = \frac{1}{M^2}\sum_{i,j}\operatorname{Re}\ip{R_i}{R_j} - \frac{1}{M(M-1)}\big(\sum_i \norm{R_i}^2 - M\norm{\bar{R}}^2\big)$ simplifies algebraically to $\frac{1}{M(M-1)}\sum_{i\neq j}\operatorname{Re}\ip{R_i}{R_j}$.
+\end{proof}
+
+\begin{proof}[Proof of Proposition 2B]
+Let $P = I$ for the full-field score or $P = P_k$ for a single hidden pair, and write $F_P(Q) = \E\norm{P(U-Y)} - \frac{1}{2}\E\norm{P(U-U')}$. Along $X_t = m_* + t(X - m_*)$ with independent $X, Y, X' \sim Q_*$,
+\[
+  F_P(Q_t) = \E\norm{P(X_t - Y)} - \tfrac{t}{2}\E\norm{P(X - X')}.
+\]
+If $P(X-m_*)=0$ a.s.\ (deterministic projection), $F_P(Q_t)$ is constant in $t$ and has zero derivative. Otherwise, by non-atomicity, $P(X - Y) \neq 0$ a.s., and the difference quotient $\frac{\norm{P(X_t - Y)} - \norm{P(X - Y)}}{t - 1}$ is bounded in magnitude by $\norm{P(X - m_*)}$, which is integrable by finite second moments. Dominated convergence yields
+\[
+  \left.\frac{d}{dt}F_P(Q_t)\right|_{t=1}
+  = \E\frac{\operatorname{Re}\ip{P(X-Y)}{P(X-m_*)}}{\norm{P(X-Y)}}
+  - \tfrac{1}{2}\E\norm{P(X-X')}.
+\]
+Swapping the i.i.d.\ pair $(X,Y)$ and averaging turns the numerator into $\operatorname{Re}\ip{P(X-Y)}{P(X-Y)} = \norm{P(X-Y)}^2$, so the first term equals $\frac{1}{2}\E\norm{P(X-Y)} = \frac{1}{2}\E\norm{P(X-X')}$, cancelling the second term identically. Summing over the finitely many terms in $S$ gives $\left.\frac{d}{dt}F(Q_t)\right|_{t=1} = 0$. Since $m_{Q_t} = m_*$ and $T(Q_t) = t^2 T(Q_*)$, we obtain $\left.\frac{d}{dt}J_c(Q_t)\right|_{t=1} = 2\lambda c\,T(Q_*) > 0$, so $J_c(Q_t) < J_c(Q_*)$ for all $t<1$ sufficiently close to $1$.
+\end{proof}
+
+\begin{proof}[Proof of Corollary 2B.1]
+By Proposition~2B and admissibility of $Q_t$ near $t=1$, $J_c(Q_\lambda) \le J_c(Q_t) < J_c(Q_*)$. Propriety of $S$ gives $F(Q_\lambda) \ge F(Q_*)$, and $Am_* = b$ eliminates the mean residual at $Q_*$. Rearranging $J_c(Q_\lambda) < J_c(Q_*)$ yields
+\[
+  \lambda c\big[T(Q_*) - T(Q_\lambda)\big] > F(Q_\lambda) - F(Q_*) + \lambda\norm{Am_{Q_\lambda} - b}^2 \ge 0.
+\]
+Dividing by $\lambda c > 0$ gives $T(Q_\lambda) < T(Q_*)$.
+\end{proof}
+
+\begin{proof}[Proof of Corollary 2B.2]
+Write $G(Q) = F(Q) + \lambda\norm{Am_Q - b}^2$, so $J_c(Q) = G(Q) + \lambda c\,T(Q)$. Global optimality gives $J_{c_1}(Q_1) \le J_{c_1}(Q_2)$ and $J_{c_2}(Q_2) \le J_{c_2}(Q_1)$. Adding these two inequalities cancels $G(Q_1) + G(Q_2)$ and yields $\lambda(c_2 - c_1)[T(Q_2) - T(Q_1)] \le 0$. Since $\lambda(c_2 - c_1) > 0$, $T(Q_2) \le T(Q_1)$.
+\end{proof}
+
+\subsection{Fourier Conventions and Mathematical Checks}
+\label{app:math_checks}
+
+All Fourier transforms use $\hat{u} = \operatorname{FFT}(u)/N^2$ and cell area $1/N^2$ in squared spatial norms. In \texttt{torch.fft.rfft2}, negative frequencies are omitted only on the last axis ($k_y$), so Parseval sums apply Hermitian weights $2$ on interior columns ($1 \le k_y \le N/2-1$) and $1$ on DC ($k_y=0$) and Nyquist ($k_y=N/2$). On the hidden band $\calH = \{9 \le \|k\|_\infty \le 15\}$, the representative set $\calHp$ selects all modes with $k_y > 0$ plus $k_y = 0, k_x > 0$, giving exactly $|\calHp| = 336$ independent conjugate pairs. Our automated verification suite (\texttt{scripts/check\_math.py}, $8/8$ checks passing; \texttt{pytest}, $51$ Part~I unit tests passing) confirms: (i)~the 1D scalar table, (ii)~$|\calHp|=336$ and $\sum_{k\in\calHp}\norm{P_k u}_2^2 = \sum_{k\in\calH}|\hat{u}_k|^2$, (iii)~exact equivalence of the combined distance estimator $\widehat{S}_D$ with separately summed field and pair scores, (iv)~Parseval normalization and $x/y$ axis symmetry, (v)~$20\%$ hidden $L^2$ solution energy, (vi)~zero observed residual on oracle samples, and (vii)~$T(Q_t) = t^2 T(Q_*)$.
+
+For the exact $336$-mode population solver (\texttt{src/uq\_pino/population.py}), Monte Carlo verification against \texttt{src/uq\_pino/losses.py} ($50{,}000$ inputs, unbiased $D=2$ draws/input at the $c=1$ optimum) yields: field ES exact $0.320254$ vs.\ MC $0.320256 \pm 8.09\times 10^{-5}$ (rel.\ err.\ $8.39\times 10^{-6}$); pair ES sum exact $4.826600$ vs.\ MC $4.826708 \pm 1.02\times 10^{-3}$ ($2.22\times 10^{-5}$); physics term exact $0.198127$ vs.\ MC $0.198117 \pm 3.46\times 10^{-5}$ ($4.79\times 10^{-5}$); total $J_1(b^*)$ exact $5.344981$ vs.\ MC $5.345081 \pm 1.09\times 10^{-3}$ ($1.88\times 10^{-5}$). Unconstrained $336$-mode optimization agrees with $80$-orbit frequency-grouped optimization to $\le 1.3\times 10^{-7}$.
+
+\section{Frozen Protocol Details and Seed-0 Development Evidence}
+\label{app:dev}
+
+\begin{table}[h]
+  \centering
+  \small
+  \caption{\textbf{Frozen replication protocol hyperparameters (seeds 1 and 2).}}
+  \label{tab:protocol}
+  \begin{tabular}{@{}lll@{}}
+    \toprule
+    Setting & Model A (Linear Fourier operator) & Model B (4-layer latent FNO) \\
+    \midrule
+    Splits & \multicolumn{2}{l}{$1{,}000$ train / $200$ val / $400$ test ($N_{\mathrm{completions}}=8$ on val and test)} \\
+    Optimizer & AdamW, lr $10^{-2}$, batch $32$, $80$ epochs & AdamW, lr $2\times 10^{-4}$, batch $8$, $40$ epochs \\
+    Schedule / WD & Cosine annealing, weight decay $10^{-4}$ & Cosine annealing, weight decay $10^{-4}$ \\
+    Physics weight & \multicolumn{2}{l}{$\lambda_{\mathrm{orig}} = 5.0757\times 10^{-7}$ fixed; $\lambda_{\mathrm{scaled}} = \lambda_{\mathrm{orig}}\sigma_u$ ($\kappa_{\mathrm{full}}=0.2972$ seed 1, $0.2992$ seed 2)} \\
+    Validation & End of each epoch (completion 0) & End of each epoch + every $25$ steps in epoch 1 \\
+    Saved checkpoints & \texttt{best} (lowest val objective), \texttt{last} & \texttt{best}, \texttt{step\_000250}, \texttt{step\_000375}, \texttt{last} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+On seed~0 development (\texttt{attempt\_004}), the linear baseline passed both recovery gates ($0/336$ failing modes, $T_{\calH}/T_* = 1.0005$) and calibrated $\lambda_{\mathrm{orig}} = 5.0757\times 10^{-7}$ ($\sigma_u = 0.068791$, $T_*^{\mathrm{scaled}} = 8.5920\times 10^6$, $\xi_{\mathrm{ref}} = 35.9275$, $\tilde{\lambda} = 0.05818$, $\kappa_{\mathrm{full}} = 0.3000$). The initial FNO baseline at $\mathrm{lr}=10^{-3}$ failed $15/336$ per-mode gates and collapsed to $T_{\calH}/T_* \approx 1.8\times 10^{-4}$ by epoch~40. In \texttt{attempt\_006} (validation only, $91.8$ min total GPU time across $24$ fits), lowering the FNO learning rate to $2\times 10^{-4}$ and adding $25$-step epoch-1 checks recovered the baseline ($T_{\calH}/T_* = 1.0134$ fixed, $0.9990$ fresh) and yielded the frozen replication protocol. The seed-0 test split was never evaluated.
+
+\section{Per-Seed Held-Out Test Results and Per-Shell Population Match}
+\label{app:per_seed}
+
+\begin{table}[h]
+  \centering
+  \small
+  \caption{\textbf{Per-seed held-out test $\Delta_{\calH}$ and $95\%$ paired bootstrap intervals (seeds 1 and 2, selected checkpoints).} All passing baselines achieve strict equivalence at $\pm 2\%$, $\pm 1\%$, and $\pm 5\%$. Seed~2 \texttt{fno/fixed/best} is gated \emph{inconclusive} due to a 1-mode validation baseline miss at step~375.}
+  \label{tab:per_seed}
+  \resizebox{\textwidth}{!}{%
+  \begin{tabular}{@{}lllrrr@{}}
+    \toprule
+    Model & Policy & Arm & Seed 1 $\Delta_{\calH}$ [95\% CI] & Seed 2 $\Delta_{\calH}$ [95\% CI] & Control verdict (S1 / S2) \\
+    \midrule
+    \multirow{5}{*}{\texttt{linear}} & \multirow{5}{*}{\texttt{fixed}}
+      & \texttt{full\_sample} & $-33.916\%$ [$-33.923, -33.910$] & $-34.018\%$ [$-34.024, -34.012$] & --- \\
+      & & \texttt{mean\_4} & $-11.947\%$ [$-11.950, -11.944$] & $-12.005\%$ [$-12.008, -12.002$] & --- \\
+      & & \texttt{mean\_16} & $-3.361\%$ [$-3.362, -3.360$] & $-3.376\%$ [$-3.377, -3.375$] & --- \\
+      & & \texttt{unbiased\_mean} & $-0.002\%$ [$-0.002, -0.002$] & $-0.004\%$ [$-0.004, -0.004$] & equiv.\ / equiv. \\
+      & & \texttt{observed\_sample} & $+0.000\%$ [$+0.000, +0.000$] & $+0.000\%$ [$+0.000, +0.000$] & equiv.\ / equiv. \\
+    \midrule
+    \multirow{5}{*}{\texttt{fno}} & \multirow{5}{*}{\texttt{fixed}}
+      & \texttt{full\_sample} & $-34.201\%$ [$-34.260, -34.143$] & $-34.204\%$ [$-34.251, -34.157$] & --- \\
+      & & \texttt{mean\_4} & $-11.989\%$ [$-12.018, -11.959$] & $-11.897\%$ [$-11.920, -11.873$] & --- \\
+      & & \texttt{mean\_16} & $-3.382\%$ [$-3.391, -3.373$] & $-3.338\%$ [$-3.345, -3.331$] & --- \\
+      & & \texttt{unbiased\_mean} & $-0.007\%$ [$-0.010, -0.004$] & $-0.002\%$ [$-0.004, +0.001$] & equiv.\ / gated \\
+      & & \texttt{observed\_sample} & $+0.007\%$ [$-0.002, +0.015$] & $+0.162\%$ [$+0.149, +0.175$] & equiv.\ / gated \\
+    \midrule
+    \multirow{5}{*}{\texttt{fno}} & \multirow{5}{*}{\texttt{fresh}}
+      & \texttt{full\_sample} & $-34.702\%$ [$-34.726, -34.679$] & $-34.586\%$ [$-34.618, -34.555$] & --- \\
+      & & \texttt{mean\_4} & $-12.095\%$ [$-12.118, -12.073$] & $-12.103\%$ [$-12.131, -12.075$] & --- \\
+      & & \texttt{mean\_16} & $-3.350\%$ [$-3.363, -3.337$] & $-3.350\%$ [$-3.362, -3.338$] & --- \\
+      & & \texttt{unbiased\_mean} & $-0.010\%$ [$-0.015, -0.006$] & $+0.007\%$ [$+0.003, +0.011$] & equiv.\ / equiv. \\
+      & & \texttt{observed\_sample} & $+0.171\%$ [$+0.150, +0.192$] & $+0.635\%$ [$+0.610, +0.660$] & equiv.\ / equiv. \\
+    \bottomrule
+  \end{tabular}%
+  }
+\end{table}
+
+\begin{table}[h]
+  \centering
+  \small
+  \caption{\textbf{Per-shell mean variance ratios $V_k/V_k^*$ under \texttt{full\_sample}} (2-seed held-out test mean vs.\ exact Setting~2 population optimum).}
+  \label{tab:shells}
+  \begin{tabular}{@{}rrrrrrr@{}}
+    \toprule
+    Shell $\|k\|_\infty$ & Exact theory & \texttt{linear/fixed} & \texttt{linear/fresh} & \texttt{fno/fixed} \texttt{best} & \texttt{fno/fixed} \texttt{s250} & \texttt{fno/fresh} \\
+    \midrule
+    9  & 0.7956 & 0.7954 & 0.7958 & 0.7756 & 0.7909 & 0.7750 \\
+    10 & 0.7516 & 0.7472 & 0.7507 & 0.7330 & 0.7353 & 0.7342 \\
+    11 & 0.7096 & 0.7114 & 0.7072 & 0.7133 & 0.7192 & 0.6972 \\
+    12 & 0.6697 & 0.6710 & 0.6684 & 0.6779 & 0.6791 & 0.6591 \\
+    13 & 0.6316 & 0.6323 & 0.6329 & 0.6310 & 0.6390 & 0.6239 \\
+    14 & 0.5953 & 0.5988 & 0.5946 & 0.6006 & 0.6052 & 0.5894 \\
+    15 & 0.5608 & 0.5609 & 0.5603 & 0.5581 & 0.5700 & 0.5567 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\section{Extended Exploratory $\lambda$-Sweep Table}
+\label{app:lambda_sweep}
+
+\begin{table}[h]
+  \centering
+  \small
+  \caption{\textbf{Exploratory $\lambda$-sweep on seed-0 validation (\texttt{linear/fixed}, outside frozen protocol).} Baseline \texttt{none} achieves $T_{\calH}/T_* = 0.9974$. All $36$ fits converged with finite metrics.}
+  \label{tab:lambda_sweep}
+  \resizebox{\textwidth}{!}{%
+  \begin{tabular}{@{}rrrrrrr@{}}
+    \toprule
+    $\kappa_{\mathrm{full}}$ & \texttt{full\_sample} (theory) & \texttt{mean\_4} (theory) & \texttt{mean\_16} (theory) & \texttt{unbiased\_mean} $\Delta_{\calH}$ & \texttt{unbiased} neg.\ / $\max\norm{\nabla}$ & \texttt{observed\_sample} $\Delta_{\calH}$ \\
+    \midrule
+    0.05 & 0.9140 (0.9162) & 0.9747 (0.9772) & 0.9916 (0.9942) & $+0.0011\%$ & 0.493 / 0.136 & $-0.00000\%$ \\
+    0.15 & 0.7888 (0.7904) & 0.9332 (0.9354) & 0.9803 (0.9828) & $+0.0032\%$ & 0.493 / 0.139 & $-0.00000\%$ \\
+    0.30 & 0.6592 (0.6604) & 0.8785 (0.8804) & 0.9640 (0.9663) & $+0.0064\%$ & 0.493 / 0.145 & $+0.00000\%$ \\
+    0.60 & 0.4991 (0.4999) & 0.7888 (0.7904) & 0.9333 (0.9354) & $+0.0128\%$ & 0.493 / 0.159 & $+0.00000\%$ \\
+    1.00 & 0.3756 (0.3764) & 0.6970 (0.6983) & 0.8959 (0.8979) & $+0.0214\%$ & 0.491 / 0.184 & $+0.00000\%$ \\
+    2.00 & 0.2258 (0.2262) & 0.5430 (0.5438) & 0.8164 (0.8180) & $+0.0432\%$ & 0.491 / 0.260 & $+0.00000\%$ \\
+    3.00 & 0.1558 (0.1559) & 0.4450 (0.4456) & 0.7515 (0.7529) & $+0.0651\%$ & 0.491 / 0.345 & $+0.00000\%$ \\
+    \bottomrule
+  \end{tabular}%
+  }
+\end{table}
